@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Add to Wishes: set up</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="wide">
+    <h1><img src="icons/icon-48.png" alt="" /> Add to Wishes</h1>
+    <p>Type the address you use to open Wishes, then press Save. Your browser will ask to let the button talk to that site; say yes so it can fill in the wish for you.</p>
+    <form id="form" style="display: grid; gap: 10px">
+      <label>Your Wishes address
+        <input id="server" placeholder="https://wishes.example.com" autocomplete="url" required />
+      </label>
+      <button class="btn">Save</button>
+    </form>
+    <p id="status" role="status"></p>
+    <p class="muted">Then, on any store's product page, click the Wishes button in your toolbar (pin it from the puzzle-piece menu so it's always there).</p>
+  </main>
+  <script src="preset.js"></script>
+  <script src="shared.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

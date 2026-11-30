@@ -12,6 +12,7 @@ import { pushDeviceCount, vapidPublicKey } from "@/lib/push";
 import { PushToggle } from "@/components/PushToggle";
 import { AndroidAppServer } from "@/components/AndroidAppServer";
 import { BookmarkletLink } from "@/components/BookmarkletLink";
+import { extensionAvailable } from "@/lib/extension";
 import { CopyButton } from "@/components/CopyButton";
 import { siteOrigin } from "@/lib/origin";
 import { AvatarPicker, parseCollection } from "@/components/AvatarPicker";
@@ -155,6 +156,35 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
             </ol>
             <p className="tiny muted m0">On a phone, use your browser&apos;s Share button and pick Wishes instead.</p>
           </section>
+          {extensionAvailable() && (
+            <section id="extension" className="card stack">
+              <h2 className="m0">🧩 Browser extension</h2>
+              <p className="small muted m0">
+                A Wishes button for Chrome, Edge, Brave and Firefox. Click it on any product page to add it with the name,
+                price and picture filled in. It also tells you when a page is already on someone&apos;s list, and adds
+                any link you right-click.
+              </p>
+              <div><a className="btn small" href="/api/browser-extension" download>Download the extension</a></div>
+              <details>
+                <summary className="small fw-700 pointer">Chrome, Edge or Brave</summary>
+                <ol className="small m0 mt-6">
+                  <li>Unzip the download somewhere you&apos;ll keep it, like Documents.</li>
+                  <li>Open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) and turn on <strong>Developer mode</strong>.</li>
+                  <li>Click <strong>Load unpacked</strong> and pick the unzipped folder.</li>
+                  <li>A setup page opens with this Wishes&apos; address filled in. Press <strong>Save</strong> and allow access.</li>
+                  <li>Pin the Wishes button from the puzzle-piece menu.</li>
+                </ol>
+              </details>
+              <details>
+                <summary className="small fw-700 pointer">Firefox</summary>
+                <ol className="small m0 mt-6">
+                  <li>Open <code>about:debugging#/runtime/this-firefox</code> and click <strong>Load Temporary Add-on</strong>.</li>
+                  <li>Pick the downloaded .zip. Then press <strong>Save</strong> on the setup page and allow access.</li>
+                </ol>
+                <p className="tiny muted m0 mt-6">Firefox forgets temporary add-ons when it restarts. To keep it, an admin can have the zip signed for free at addons.mozilla.org (choose &quot;On your own&quot;).</p>
+              </details>
+            </section>
+          )}
           <section id="iphone" className="card stack">
             <h2 className="m0">📱 Add to Wishes on iPhone and iPad</h2>
             <p className="small muted m0">
