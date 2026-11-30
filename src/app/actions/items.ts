@@ -105,9 +105,9 @@ export async function claimItem(form: FormData) {
   if (isForThem(user.id, item, list)) redirect(pageFor(form, item, list));
   const action = s(form, "action");
   if (action === "claim" && !item.claimed_by && !item.needs_approval) {
-    run("UPDATE items SET claimed_by = ?, claimed_name = ? WHERE id = ?", user.id, user.name, item.id);
+    run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ?", user.id, user.name, item.id);
   } else if (action === "unclaim" && item.claimed_by === user.id) {
-    run("UPDATE items SET claimed_by = NULL, claimed_name = NULL WHERE id = ?", item.id);
+    run("UPDATE items SET claimed_by = NULL, claimed_name = NULL, claimed_at = NULL, claim_nudged_at = NULL WHERE id = ?", item.id);
   }
   revalidatePath(pageFor(form, item, list));
 }
@@ -284,7 +284,7 @@ export async function addSurprise(form: FormData) {
   const f = await withPicture(form, itemFields(form), `/lists/${list.id}`);
   if (!f.title) redirect(`/lists/${list.id}?error=${encodeURIComponent("Give the surprise a name")}`);
   const id = insertItem(list.id, f, null, false, { addedBy: user.id, surprise: true });
-  if (form.get("claim")) run("UPDATE items SET claimed_by = ?, claimed_name = ? WHERE id = ?", user.id, user.name, id);
+  if (form.get("claim")) run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ?", user.id, user.name, id);
   redirect(`/lists/${list.id}?ok=${encodeURIComponent(`Surprise added. ${list.profile_name} won't see it.`)}#item-${id}`);
 }
 
