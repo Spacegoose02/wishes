@@ -524,6 +524,26 @@ function conn(): DatabaseSync {
   return g.__wishesDb ?? (g.__wishesDb = open());
 }
 
+export function dataDir(): string {
+  return DATA_DIR;
+}
+
+export function schemaVersion(): number {
+  return MIGRATIONS.length;
+}
+
+// A consistent copy of the live database in one file (safe while the app is running).
+export function vacuumInto(file: string) {
+  conn().exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`);
+}
+
+// Let go of the database file so a restore can swap it; the next query opens (and migrates) it again.
+export function closeDb() {
+  const db = g.__wishesDb;
+  g.__wishesDb = undefined;
+  db?.close();
+}
+
 type Param = string | number | bigint | null | Uint8Array;
 
 export function get<T>(sql: string, ...params: Param[]): T | undefined {

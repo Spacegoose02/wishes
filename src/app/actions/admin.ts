@@ -9,6 +9,7 @@ import { setRegion } from "@/lib/format";
 import { CURRENCIES, LOCALES } from "@/lib/regions";
 import { discover, forgetDiscovery, joinScopes } from "@/lib/oidc";
 import { adminLinkSso, adminUnlinkSso } from "@/lib/sso";
+import { deleteBackup, makeBackup, pruneBackups } from "@/lib/backup";
 import { s, n } from "./_shared";
 
 export async function saveAiSettings(form: FormData) {
@@ -118,4 +119,25 @@ export async function saveOidcSettings(form: FormData) {
     back("error=" + encodeURIComponent(`Saved, but Wishes couldn't read ${issuer}/.well-known/openid-configuration (${(e as Error).message}). Check the issuer URL.`));
   }
   back("ok=" + encodeURIComponent("Single sign-on saved and your provider answered"));
+}
+
+export async function backupNow() {
+  await requireAdmin();
+  const b = makeBackup("manual");
+  redirect(`/settings?tab=admin&ok=${encodeURIComponent(`Backed up as ${b.name}`)}#backups`);
+}
+
+export async function removeBackup(form: FormData) {
+  await requireAdmin();
+  deleteBackup(s(form, "name"));
+  redirect("/settings?tab=admin&ok=Backup+deleted#backups");
+}
+
+export async function saveBackupSettings(form: FormData) {
+  await requireAdmin();
+  setSetting("backup_auto", form.get("backup_auto") ? "1" : "0");
+  const keep = Number(s(form, "backup_keep"));
+  if (Number.isInteger(keep) && keep >= 1 && keep <= 60) setSetting("backup_keep", String(keep));
+  pruneBackups();
+  redirect("/settings?tab=admin&ok=Backup+settings+saved#backups");
 }

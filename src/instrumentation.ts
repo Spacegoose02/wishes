@@ -7,6 +7,7 @@ export async function register() {
   const { refreshPrices } = await import("./lib/prices");
   const { rollYearlyLists } = await import("./lib/lists");
   const { sendEventReminders, sendClaimNudges } = await import("./lib/reminders");
+  const { nightlyBackup } = await import("./lib/backup");
   const job = (name: string, fn: () => unknown) => {
     try {
       fn();
@@ -18,6 +19,7 @@ export async function register() {
     job("yearly list roll", rollYearlyLists);
     job("event reminders", sendEventReminders);
     job("claim nudges", sendClaimNudges);
+    job("nightly backup", () => nightlyBackup());
     if (hours) refreshPrices().catch((e) => console.error("price refresh failed", e));
   };
   setTimeout(tick, 60_000);

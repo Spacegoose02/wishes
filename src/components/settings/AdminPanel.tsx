@@ -5,7 +5,8 @@ import { dailyCap, monthUsage } from "@/lib/chatstore";
 import { headers } from "next/headers";
 import { appUrl, CALLBACK_PATH, oidcConfig, oidcSettings } from "@/lib/oidc";
 import type { User } from "@/lib/types";
-import { adminUser, saveAiSettings, saveOidcSettings, saveMailSettings, saveRegion, saveScrapeSettings, sendTestEmail } from "@/app/actions/admin";
+import { keepCount, listBackups } from "@/lib/backup";
+import { backupNow, removeBackup, saveBackupSettings, adminUser, saveAiSettings, saveOidcSettings, saveMailSettings, saveRegion, saveScrapeSettings, sendTestEmail } from "@/app/actions/admin";
 import { describeSmtp, mailEnabled, mailFrom, siteUrl, smtpUrl } from "@/lib/mail";
 import { getSetting } from "@/lib/db";
 import { Avatar } from "@/components/Avatar";
@@ -15,6 +16,11 @@ import { ADMIN_RESET_HOURS } from "@/lib/resets";
 import { CURRENCIES, LOCALES } from "@/lib/regions";
 import { formatDate, formatMoney, region } from "@/lib/format";
 
+function fileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export async function AdminPanel({ me, reset }: { me: User; reset?: { userId: number; link: string } }) {
   const ai = aiConfig();
   const oidc = oidcConfig();
@@ -22,6 +28,7 @@ export async function AdminPanel({ me, reset }: { me: User; reset?: { userId: nu
   const redirectUri = `${appUrl("http://localhost:3000", await headers())}${CALLBACK_PATH}`;
   const families = all<{ id: number; name: string }>("SELECT id, name FROM families ORDER BY name COLLATE NOCASE");
   const usage = monthUsage();
+  const backups = listBackups();
   const money = (usd: number) => (usd < 0.01 && usd > 0 ? "under 1¢" : `$${usd.toFixed(2)}`);
   const users = all<{ id: number; name: string; email: string; avatar: string; is_admin: number; totp_enabled: number; oidc_sub: string | null; sso_link_email: string | null }>(
     "SELECT id, name, email, avatar, is_admin, totp_enabled, oidc_sub, sso_link_email FROM users ORDER BY created_at",
@@ -154,6 +161,66 @@ export async function AdminPanel({ me, reset }: { me: User; reset?: { userId: nu
         <p className="small m0">Open sign-ups: <strong>{process.env.ALLOW_SIGNUP === "false" ? "closed" : "open"}</strong> (ALLOW_SIGNUP)</p>
         <p className="small m0">Password sign-in: <strong>{process.env.DISABLE_PASSWORD_LOGIN === "true" ? "off" : "on"}</strong> (DISABLE_PASSWORD_LOGIN)</p>
         <p className="small m0">Proxy header sign-in: <strong>{process.env.TRUSTED_EMAIL_HEADER ? `on (${process.env.TRUSTED_EMAIL_HEADER})` : "off"}</strong> (TRUSTED_EMAIL_HEADER)</p>
+      </section>
+
+      <section id="backups" className="card stack">
+        <h2 className="m0">💾 Backups</h2>
+        <p className="small muted m0">
+          Each backup holds every list, wish, person and setting, plus uploaded photos, in one file. Wishes makes one
+          each night and keeps the newest few in <code>backups</code> inside its data folder. Download one now and then
+          to keep a copy somewhere else too.
+        </p>
+        <div className="row gap-6">
+          <form action={backupNow}><SubmitButton className="btn small" pendingLabel="Backing up…">Back up now</SubmitButton></form>
+        </div>
+        {backups.length > 0 ? (
+          <table className="table">
+            <tbody>
+              {backups.map((b) => (
+                <tr key={b.name}>
+                  <td>
+                    <strong className="small">{formatDate(b.created, true)}</strong>
+                    <div className="tiny muted">{b.kind === "auto" ? "Nightly" : b.kind === "before-restore" ? "Saved just before a restore" : "Made by hand"} · {fileSize(b.size)}</div>
+                  </td>
+                  <td className="text-right">
+                    <div className="row gap-6 justify-end">
+                      <a className="btn small secondary" href={`/api/backup/${b.name}`} download>Download</a>
+                      <form action={removeBackup}>
+                        <input type="hidden" name="name" value={b.name} />
+                        <SubmitButton className="btn small ghost" confirm="Tap again to delete">Delete</SubmitButton>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="small muted m0">No backups yet. The first nightly one is made within an hour of starting Wishes.</p>
+        )}
+        <form action={saveBackupSettings} className="row gap-8 items-end">
+          <label className="inline"><input type="checkbox" name="backup_auto" defaultChecked={getSetting("backup_auto") !== "0"} /> Back up every night</label>
+          <label>Nightly backups to keep<input name="backup_keep" type="number" min={1} max={60} defaultValue={keepCount()} /></label>
+          <SubmitButton className="btn small secondary">Save</SubmitButton>
+        </form>
+        <details>
+          <summary className="small fw-700 pointer">Restore a backup</summary>
+          <form action="/api/backup/restore" method="post" encType="multipart/form-data" className="stack mt-10">
+            <p className="small m0">
+              Restoring replaces everything in Wishes with what&apos;s in the backup. What&apos;s there now is saved as a backup
+              first, so you can go back. Everyone may need to sign in again.
+            </p>
+            <label>From this server
+              <select name="name" defaultValue="">
+                <option value="">Upload a file instead…</option>
+                {backups.map((b) => <option key={b.name} value={b.name}>{formatDate(b.created, true)} ({b.kind === "auto" ? "nightly" : b.kind === "before-restore" ? "before a restore" : "by hand"})</option>)}
+              </select>
+            </label>
+            <label>Or upload a backup (.tar from Wishes, or a wishes.db)<input name="file" type="file" accept=".tar,.db,application/x-tar" /></label>
+            <label>Type RESTORE to confirm<input name="confirm" autoComplete="off" required pattern="RESTORE" placeholder="RESTORE" /></label>
+            <button className="btn small danger">Restore</button>
+          </form>
+        </details>
       </section>
 
       <section id="people" className="card">
