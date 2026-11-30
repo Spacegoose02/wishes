@@ -183,3 +183,9 @@ export function details(form: FormData): [number | null, string, string, string,
     s(form, "gift_notes").slice(0, 600),
   ];
 }
+
+// The shipping address from ProfileDetailsFields, or undefined when the form didn't carry it.
+export function shipAddress(form: FormData): string | undefined {
+  if (!form.get("ship_form")) return undefined;
+  return String(form.get("ship_address") ?? "").replace(/\r\n/g, "\n").trim().slice(0, 300);
+}

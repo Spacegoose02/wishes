@@ -449,6 +449,48 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_item_shares_list ON item_shares(list_id);
   `,
+  // 32: when a wish was claimed, so claims nobody followed up on get a nudge (existing claims start now)
+  `
+  ALTER TABLE items ADD COLUMN claimed_at INTEGER;
+  ALTER TABLE items ADD COLUMN claim_nudged_at INTEGER;
+  UPDATE items SET claimed_at = unixepoch() WHERE claimed_by IS NOT NULL;
+  `,
+  // 33: where to ship gifts, shown only to people shopping for that person
+  `
+  ALTER TABLE profiles ADD COLUMN ship_address TEXT NOT NULL DEFAULT '';
+  `,
+  // 34: a giver's private idea jar: gift ideas for someone that only the giver sees
+  `
+  CREATE TABLE gift_ideas (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    price_cents INTEGER,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX idx_gift_ideas_user ON gift_ideas(user_id, profile_id);
+  `,
+  // 35: anonymous notes between a Secret Santa and the person they drew
+  `
+  CREATE TABLE santa_messages (
+    id INTEGER PRIMARY KEY,
+    exchange_id INTEGER NOT NULL REFERENCES exchanges(id) ON DELETE CASCADE,
+    santa_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    giftee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_santa INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX idx_santa_messages_pair ON santa_messages(exchange_id, santa_id, giftee_id);
+  `,
+  // 36: the buyer's gift tracker: bought, arrived, wrapped, given, and where it's hidden
+  `
+  ALTER TABLE purchases ADD COLUMN stage TEXT NOT NULL DEFAULT 'bought';
+  ALTER TABLE purchases ADD COLUMN hiding_spot TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 function open(): DatabaseSync {

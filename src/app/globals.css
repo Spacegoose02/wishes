@@ -578,3 +578,7 @@ label.share-opt { flex-wrap: wrap; font-weight: 700; cursor: pointer; }
 .share-avatars { display: inline-flex; }
 .share-avatars svg { border-radius: 50%; box-shadow: 0 0 0 2px var(--card); }
 .share-avatars svg + svg { margin-left: -7px; }
+
+/* "Did you buy it?" after a store visit */
+.toast.nudge { border-left: 4px solid var(--accent); align-items: flex-start; }
+.toast.nudge .stack { display: flex; flex-direction: column; }

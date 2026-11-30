@@ -6,6 +6,7 @@ import { canEditProfile, getList, isManager, isRecipient, listAccess, listProfil
 import { isForUser, sharedInto, sharePeople, sharedWithLabel, shareTargets } from "@/lib/sharedwishes";
 import { SharePicker, ShareAvatars } from "@/components/SharePicker";
 import { AboutProfile } from "@/components/AboutProfile";
+import { canSeeAddress } from "@/lib/profile";
 import { RenameKid } from "@/components/RenameKid";
 import { all, get } from "@/lib/db";
 import { aiEnabled } from "@/lib/ai";
@@ -31,6 +32,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking } from "@/components/Tracking";
 import { canSeeTracking } from "@/lib/tracking";
 import { Confetti } from "@/components/Confetti";
+import { BuyNudge, StoreLink } from "@/components/BuyNudge";
 
 type Params = Promise<{ id: string }>;
 
@@ -262,6 +264,23 @@ export default async function ListPage({ params, searchParams }: { params: Param
   const targets = (homeId: number) => targetsFor.get(homeId)
     ?? targetsFor.set(homeId, shareTargets(user.id, homeId === list.id ? list : getList(homeId)!)).get(homeId)!;
   const mustCount = allItems.filter((i) => i.must_have).length;
+  // Where to ship: for managers, and for shoppers once they've claimed, bought or chipped in for this person.
+  const involved = !recipient && !owner && !!get(
+    `SELECT 1 FROM items i JOIN lists l ON l.id = i.list_id WHERE l.profile_id = :p AND i.claimed_by = :u
+     UNION SELECT 1 FROM purchases pu JOIN lists l ON l.id = pu.list_id WHERE l.profile_id = :p AND pu.buyer_user_id = :u AND pu.status != 'rejected'
+     UNION SELECT 1 FROM pledges pl JOIN items i ON i.id = pl.item_id JOIN lists l ON l.id = i.list_id WHERE l.profile_id = :p AND pl.user_id = :u`
+      .replaceAll(":p", "?").replaceAll(":u", "?"),
+    list.profile_id, user.id, list.profile_id, user.id, list.profile_id, user.id,
+  );
+  const addressMode = canSeeAddress({ recipient, manager: owner, involved }) ? "show" as const : recipient ? undefined : "locked" as const;
+  // Wishes this shopper could still buy, for the "Did you buy it?" nudge after a store visit.
+  const canBuy = (it: Item) => {
+    if (forViewer(it) || it.needs_approval || isFund(it.kind) || it.purchased) return false;
+    if (it.claimed_by && it.claimed_by !== user.id) return false;
+    const bought = (byItem.get(it.id) ?? []).reduce((s, p) => s + p.quantity, 0);
+    return bought < it.quantity;
+  };
+  const buyable = Object.fromEntries(allItems.filter(canBuy).map((it) => [it.id, { unclaimed: !it.claimed_by, from: fromHere(it) }]));
   const groups = sort === "category"
     ? [...new Set(items.map((i) => i.category || "other"))].map((c) => ({ key: c, items: items.filter((i) => (i.category || "other") === c) }))
     : [{ key: "", items }];
@@ -269,6 +288,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
   return (
     <>
       <Flash searchParams={searchParams} />
+      {Object.keys(buyable).length > 0 && <BuyNudge buyable={buyable} claim={claimItem} />}
       {days === 0 ? <Confetti kind="event" /> : sp.ok === "Added" ? <Confetti /> : null}
       <div className="section-head mt-8">
         <div className="row items-start">
@@ -312,7 +332,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
         </div>
       </div>
       {list.description && <p className="muted">{list.description}</p>}
-      {profile && <AboutProfile p={profile} editHref={canEditProfile(user.id, profile) ? (profile.is_primary ? "/settings?tab=me" : `/settings?tab=profiles&edit=${profile.id}#profile-${profile.id}`) : undefined} />}
+      {profile && <AboutProfile p={profile} address={addressMode} editHref={canEditProfile(user.id, profile) ? (profile.is_primary ? "/settings?tab=me" : `/settings?tab=profiles&edit=${profile.id}#profile-${profile.id}`) : undefined} />}
 
       {owner && (
         <details className="card mt-12" open={allItems.length === 0 || !!shared}>
@@ -458,7 +478,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
                     </div>
                     <div className="min-0">
                       {it.url ? (
-                        <a className="item-title" href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.title}</a>
+                        <StoreLink className="item-title" href={it.url} itemId={it.id} title={it.title} track={canBuy(it)}>{it.title}</StoreLink>
                       ) : (
                         <span className="item-title">{it.title}</span>
                       )}
@@ -554,7 +574,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
                       </form>
                     )}
                     {showClaims && remaining > 0 && !it.needs_approval && !isFund(it.kind) && (
-                      <details className="buy full">
+                      <details className="buy full bought-form">
                         <summary className="small pointer fw-700 text-accent">🛍️ I bought this</summary>
                         <form action={recordPurchase} className="form-grid mt-10">
                           <Hidden item={it.id} from={from} />
