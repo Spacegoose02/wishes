@@ -55,3 +55,44 @@ export function sendEventReminders(now = Date.now()): number {
   }
   return sent;
 }
+
+// Claimed but never marked bought: after two weeks, a gentle "did you get it?" so a forgotten claim
+// doesn't keep everyone else away from a wish nobody is actually buying. At most once every two
+// weeks per wish, folded into one alert per person.
+export const CLAIM_NUDGE_DAYS = 14;
+
+export function sendClaimNudges(now = Date.now()): number {
+  const cutoff = Math.floor(now / 1000) - CLAIM_NUDGE_DAYS * 86400;
+  const rows = all<{ id: number; list_id: number; title: string; claimed_by: number }>(
+    `SELECT i.id, i.list_id, i.title, i.claimed_by FROM items i
+     WHERE i.claimed_by IS NOT NULL AND i.purchased = 0 AND i.archived_at IS NULL AND i.needs_approval = 0
+       AND i.claimed_at IS NOT NULL AND i.claimed_at <= ? AND (i.claim_nudged_at IS NULL OR i.claim_nudged_at <= ?)
+       AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.item_id = i.id AND p.buyer_user_id = i.claimed_by AND p.status != 'rejected')
+     ORDER BY i.claimed_by, i.claimed_at`,
+    cutoff, cutoff,
+  );
+  const byUser = new Map<number, typeof rows>();
+  for (const r of rows) byUser.set(r.claimed_by, [...(byUser.get(r.claimed_by) ?? []), r]);
+  let sent = 0;
+  for (const [uid, items] of byUser) {
+    const u = get<User>("SELECT * FROM users WHERE id = ?", uid);
+    if (!u) continue;
+    // Lists they can no longer see aren't theirs to worry about.
+    const mine = items.filter((r) => {
+      const l = getList(r.list_id);
+      return !!l && listAccess(u, l) !== "none";
+    });
+    for (const r of items) run("UPDATE items SET claim_nudged_at = ? WHERE id = ?", Math.floor(now / 1000), r.id);
+    if (!mine.length) continue;
+    const names = mine.slice(0, 3).map((i) => i.title).join(", ") + (mine.length > 3 ? ` and ${mine.length - 3} more` : "");
+    notify(
+      uid, "reminder",
+      mine.length === 1
+        ? `Did you get ${names}? You said you'd get it a while ago. Mark it bought, or unclaim it so someone else can.`
+        : `Did you get these? ${names}. Mark them bought, or unclaim the ones you won't get so someone else can.`,
+      "/purchases",
+    );
+    sent++;
+  }
+  return sent;
+}

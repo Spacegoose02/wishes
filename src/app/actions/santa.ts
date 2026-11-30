@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { parseMoney } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { award } from "@/lib/rewards";
-import { getExchange, participants, runDraw, setParticipants } from "@/lib/santa";
+import { getExchange, participants, runDraw, sendSantaNote, setParticipants } from "@/lib/santa";
 import { s, n, familyAdmin } from "./_shared";
 
 async function adminOf(exchangeId: number) {
@@ -65,4 +65,21 @@ export async function markSantaDone(form: FormData) {
   const r = run("UPDATE exchange_people SET done = ? WHERE exchange_id = ? AND user_id = ? AND giftee_id IS NOT NULL", done, ex.id, user.id);
   if (done && Number(r.changes)) award(user.id, "santa_done");
   redirect(`/santa/${ex.id}?ok=${done ? "Nice+work%2C+Santa!" : "Marked+not+done"}`);
+}
+
+// A note to the person you drew, or to your own (anonymous) Santa.
+export async function sendSantaMessage(form: FormData) {
+  const user = await requireUser();
+  const ex = getExchange(n(form, "exchange_id"));
+  if (!ex) redirect("/santa");
+  const to = s(form, "to") === "santa" ? "santa" : "giftee";
+  const r = sendSantaNote(ex.id, user.id, to, s(form, "body"));
+  if (!r.ok) redirect(`/santa/${ex.id}?error=${encodeURIComponent(r.error)}#${to === "santa" ? "from-santa" : "to-giftee"}`);
+  // Never names the Santa. The Santa already knows who they drew.
+  notify(
+    r.recipient, "santa",
+    to === "giftee" ? `Your Secret Santa in ${ex.name} sent you a note.` : `${user.name} answered your Secret Santa note in ${ex.name}.`,
+    `/santa/${ex.id}#${to === "giftee" ? "from-santa" : "to-giftee"}`,
+  );
+  redirect(`/santa/${ex.id}?ok=Note+sent#${to === "santa" ? "from-santa" : "to-giftee"}`);
 }

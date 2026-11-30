@@ -25,6 +25,7 @@ RUN apk add --no-cache su-exec tini && mkdir -p /data
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
+COPY --from=build /app/browser-extension ./browser-extension
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 ENV PUID=${PUID} PGID=${PGID}

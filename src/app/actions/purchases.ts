@@ -13,6 +13,7 @@ import { canSeeTracking, cleanTracking, detectCarrier } from "@/lib/tracking";
 import { requireUser } from "@/lib/auth";
 import type { Item } from "@/lib/types";
 import { sharedListIds } from "@/lib/sharedwishes";
+import { cleanHidingSpot, validStage } from "@/lib/giftstage";
 import { noSpoil, s, n, ownList, viewList, recomputePurchased, pageFor, isForThem } from "./_shared";
 
 export async function recordPurchase(form: FormData) {
@@ -30,7 +31,7 @@ export async function recordPurchase(form: FormData) {
     item.id, list.id, item.title, user.id, user.name, qty, parseMoney(form.get("price")) ?? item.price_cents, s(form, "store") || item.store,
     s(form, "note").slice(0, 300), pending ? "pending" : "confirmed",
   );
-  if (!item.claimed_by && !self) run("UPDATE items SET claimed_by = ?, claimed_name = ? WHERE id = ?", user.id, user.name, item.id);
+  if (!item.claimed_by && !self) run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ?", user.id, user.name, item.id);
   recomputePurchased(item.id);
   if (!self) award(user.id, "first_gift");
   if (pending) {
@@ -114,4 +115,15 @@ export async function saveTracking(form: FormData) {
   run("UPDATE purchases SET tracking = ?, carrier = ?, expected_at = ? WHERE id = ?", tracking, detectCarrier(tracking), expected, p.id);
   const back = s(form, "back");
   redirect(`${back.startsWith("/") && !back.startsWith("//") ? back : `/lists/${list.id}`}${back.includes("?") ? "&" : "?"}ok=Shipping+saved`);
+}
+
+// The buyer moves a gift along (bought, arrived, wrapped, given) and notes where it's hidden.
+export async function saveGiftStage(form: FormData) {
+  const user = await requireUser();
+  const p = get<{ id: number; buyer_user_id: number | null; stage: string; hiding_spot: string }>("SELECT * FROM purchases WHERE id = ?", n(form, "purchase_id"));
+  if (!p || p.buyer_user_id !== user.id) redirect("/purchases?error=That+isn't+one+of+your+gifts");
+  const stage = validStage(s(form, "stage")) ?? p.stage;
+  const spot = form.has("hiding_spot") ? cleanHidingSpot(s(form, "hiding_spot")) : p.hiding_spot;
+  run("UPDATE purchases SET stage = ?, hiding_spot = ? WHERE id = ?", stage, stage === "given" ? "" : spot, p.id);
+  redirect(`/purchases?ok=${encodeURIComponent(stage === "given" ? "Given! 🎉" : "Saved")}#closet`);
 }

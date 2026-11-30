@@ -3,11 +3,13 @@ import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { daysUntil, formatMoney, formatDate } from "@/lib/format";
 import { budgetPeople, budgetsFor, spendByPerson, toBuy } from "@/lib/shopping";
-import { saveBudget } from "../actions/purchases";
+import { saveBudget, saveGiftStage } from "../actions/purchases";
+import { closetSummary, MAX_HIDING_SPOT, STAGES, stageInfo } from "@/lib/giftstage";
 import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking } from "@/components/Tracking";
 import { Avatar } from "@/components/Avatar";
+import { ideasFor } from "@/lib/ideajar";
 
 export const metadata = { title: "My shopping" };
 
@@ -20,18 +22,24 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
   const spend = spendByPerson(user.id, year);
   const budgets = budgetsFor(user.id, year);
   const people = budgetPeople(user.id);
-  const rows = all<{ id: number; list_id: number; item_title: string; quantity: number; price_cents: number | null; store: string; status: string; created_at: number; list_title: string; for_name: string; tracking: string; carrier: string; expected_at: string | null }>(
+  const rows = all<{ id: number; list_id: number; item_title: string; quantity: number; price_cents: number | null; store: string; status: string; created_at: number; list_title: string; for_name: string; tracking: string; carrier: string; expected_at: string | null; stage: string; hiding_spot: string }>(
     `SELECT pu.*, l.title AS list_title, p.name AS for_name FROM purchases pu
      JOIN lists l ON l.id = pu.list_id JOIN profiles p ON p.id = l.profile_id
      WHERE pu.buyer_user_id = ? ORDER BY pu.created_at DESC`,
     user.id,
   );
   const total = rows.filter((r) => r.status !== "rejected").reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
+  const ideaTotal = ideasFor(user.id).length;
+  // The gift closet: confirmed or pending gifts that haven't been given yet.
+  const closet = rows.filter((r) => r.status !== "rejected" && r.stage !== "given");
   const todoTotal = todo.reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
   return (
     <div className="narrow-820">
       <Flash searchParams={searchParams} />
-      <h1>🛍️ My shopping</h1>
+      <div className="section-head">
+        <h1 className="m0">🛍️ My shopping</h1>
+        <Link href="/ideas" className="btn small secondary">💡 Idea jar{ideaTotal > 0 ? ` (${ideaTotal})` : ""}</Link>
+      </div>
 
       <section className="section">
         <div className="section-head">
@@ -109,6 +117,40 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
         </div>
       </section>
 
+      {closet.length > 0 && (
+        <section id="closet" className="section">
+          <div className="section-head">
+            <h2 className="m0">🎁 Gift closet</h2>
+            <span className="muted small">{closetSummary(closet)}</span>
+          </div>
+          <div className="card">
+            <p className="small muted m0 mb-6">Only you see this. Move each gift along, and jot down where you hid it so you can find it on the day.</p>
+            {closet.map((r) => (
+              <form key={r.id} action={saveGiftStage} className="notice closet-row">
+                <input type="hidden" name="purchase_id" value={r.id} />
+                {/* Enter in the hiding-spot box submits this first button, so it keeps the stage as is. */}
+                <button type="submit" name="stage" value={r.stage} className="sr-only" tabIndex={-1} aria-hidden="true" />
+                <div className="grow min-0">
+                  <div className="msg">{stageInfo(r.stage).icon} {r.quantity > 1 ? `${r.quantity} × ` : ""}{r.item_title} <span className="muted">for {r.for_name}</span></div>
+                  <div className="seg mt-6" role="group" aria-label={`Where ${r.item_title} is at`}>
+                    {STAGES.map((st) => (
+                      <SubmitButton key={st.id} name="stage" value={st.id} className={`seg-btn${r.stage === st.id ? " on" : ""}`} aria-pressed={r.stage === st.id}>
+                        {st.icon} {st.label}
+                      </SubmitButton>
+                    ))}
+                  </div>
+                  <div className="row gap-6 mt-8 nowrap">
+                    <span aria-hidden="true">🙈</span>
+                    <input name="hiding_spot" defaultValue={r.hiding_spot} maxLength={MAX_HIDING_SPOT} placeholder="Where it's hidden" aria-label={`Where ${r.item_title} is hidden`} />
+                    <SubmitButton name="stage" value={r.stage} className="btn small secondary">Save</SubmitButton>
+                  </div>
+                </div>
+              </form>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="section">
         <div className="section-head">
           <h2 className="m0">What I&apos;ve bought</h2>
@@ -125,6 +167,7 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
                 <div className="tiny muted">
                   <Link href={`/lists/${r.list_id}`}>{r.list_title}</Link> · {formatDate(r.created_at)}
                   {r.store ? ` · ${r.store}` : ""}{r.status === "pending" ? " · waiting for review" : r.status === "rejected" ? " · not confirmed" : ""}
+                  {r.status !== "rejected" ? ` · ${stageInfo(r.stage).icon} ${stageInfo(r.stage).label}` : ""}
                 </div>
                 {r.status !== "rejected" && <Tracking p={r} back="/purchases" />}
               </div>

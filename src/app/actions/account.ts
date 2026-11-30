@@ -13,7 +13,7 @@ import { createApiToken, revokeApiToken } from "@/lib/apitokens";
 import { sizesFromForm } from "@/lib/profile";
 import { notify } from "@/lib/notify";
 import { removeSubscription, saveSubscription, validSubscription } from "@/lib/push";
-import { s, n, THEMES, avatarFor, details } from "./_shared";
+import { s, n, THEMES, avatarFor, details, shipAddress } from "./_shared";
 
 export async function saveAccount(form: FormData) {
   const user = await requireUser();
@@ -26,6 +26,8 @@ export async function saveAccount(form: FormData) {
     "UPDATE profiles SET name = ?, avatar = ?, birthday = ?, age = ?, likes = ?, dislikes = ?, sizes = ?, gift_notes = ? WHERE user_id = ? AND is_primary = 1",
     name, avatar, s(form, "birthday") || null, ...details(form), user.id,
   );
+  const ship = shipAddress(form);
+  if (ship !== undefined) run("UPDATE profiles SET ship_address = ? WHERE user_id = ? AND is_primary = 1", ship, user.id);
   redirect("/settings?ok=Saved");
 }
 
@@ -65,10 +67,12 @@ export async function saveProfile(form: FormData) {
       "UPDATE profiles SET name = ?, avatar = ?, birthday = ?, age = ?, likes = ?, dislikes = ?, sizes = ?, gift_notes = ? WHERE id = ?",
       name, avatar, s(form, "birthday") || null, ...details(form), profile.id,
     );
+    const ship = shipAddress(form);
+    if (ship !== undefined) run("UPDATE profiles SET ship_address = ? WHERE id = ?", ship, profile.id);
   } else {
     run(
-      "INSERT INTO profiles (user_id, name, avatar, birthday, age, likes, dislikes, sizes, gift_notes, sizes_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())",
-      user.id, name, avatar, s(form, "birthday") || null, ...details(form),
+      "INSERT INTO profiles (user_id, name, avatar, birthday, age, likes, dislikes, sizes, gift_notes, sizes_updated_at, ship_address) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch(), ?)",
+      user.id, name, avatar, s(form, "birthday") || null, ...details(form), shipAddress(form) ?? "",
     );
   }
   redirect(back + join + "ok=Profile+saved");

@@ -35,6 +35,15 @@ Self-hosted family wishlists for kids and grown-ups. Raccoons and geese welcome.
 - **Currency and region**: pick the household's currency and date style in Settings → Server.
 - **Connected apps (API)**: make an API key in Settings → Sign-in & 2FA so another app (like Den Duty) can add wishes to your kids' lists. They wait for a grown-up's OK unless the app says one already approved. See [docs/api.md](docs/api.md).
 - **Android app**: one app for every Wishes server. It asks for your server's address, then works like the home-screen app, with share-to-Wishes and shortcuts. Grab the APK from GitHub Actions or a release; see [android-app/README.md](android-app/README.md).
+- **"Did you buy it?"**: come back from a wish's store link and Wishes asks whether you bought it (or offers to save it for you). Claims left unbought for two weeks get a reminder to mark them bought or let them go.
+- **Where to ship**: an optional shipping address on each profile, shown only to people shopping for them once they claim or buy something.
+- **Idea jar**: private gift ideas for anyone in your families, kept all year. Turn one into a surprise gift when you're ready.
+- **Gift closet**: on My shopping, move each gift from bought to arrived, wrapped and given, and note where you hid it. Only the buyer sees it.
+- **Secret Santa notes**: Santas can ask the person they drew questions, and get answers, without giving themselves away.
+- **Voice wishes**: in kid mode, kids tap 🎤 and say what they want (Chrome, Edge and Safari).
+- **Browser extension**: an Add to Wishes button for Chrome, Edge and Firefox that fills in the wish, shows when a page is already on a list, and adds right-clicked links. Download it from Settings → Me; see [browser-extension/README.md](browser-extension/README.md).
+- **iPhone Share menu**: Settings → Me shows how to make a one-minute Shortcut that puts Add to Wishes in the iPhone Share menu.
+- **Backups**: a backup of everything (photos too) every night, plus Back up now, download and restore in Settings → Server. They're kept in `backups` inside the data folder.
 - **Themes**: Auto (follows OS dark mode), Sunny, Night, Candy, Forest, Ocean, Arcade. Mobile-first layout with a bottom tab bar, installable as a home-screen app.
 
 ## Run it on Unraid

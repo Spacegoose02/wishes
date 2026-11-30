@@ -11,6 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DrawPad } from "@/components/DrawPad";
+import { VoiceWish } from "@/components/VoiceWish";
 import { Confetti } from "@/components/Confetti";
 
 export const metadata = { title: "Kid mode" };
@@ -55,6 +56,7 @@ export default async function KidMode({ params, searchParams }: { params: Promis
             <input type="hidden" name="list_id" value={list.id} />
             <label className="kid-say" htmlFor="kid-title">What do you wish for?</label>
             <input id="kid-title" name="title" required maxLength={200} autoComplete="off" placeholder="A red bike!" />
+            <VoiceWish target="kid-title" />
             <fieldset className="kid-cats">
               <legend className="sr-only">What kind of thing is it?</legend>
               {CATEGORIES.filter((c) => !["fragrance", "beauty", "jewelry", "experiences"].includes(c.id)).map((c, i) => (
