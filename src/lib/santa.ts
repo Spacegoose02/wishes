@@ -131,3 +131,47 @@ export function myMatch(exchangeId: number, userId: number): { id: number; name:
     exchangeId, userId,
   );
 }
+
+// Anonymous notes between a Santa and the person they drew ("What size are you?", "Hint: cozy socks").
+// The person who was drawn only ever sees "your Secret Santa". Notes belong to one pairing, so a
+// redraw starts everyone on a fresh page.
+
+export const MAX_SANTA_NOTE = 500;
+const MAX_NOTES_PER_PAIR = 200;
+
+export type SantaNote = { id: number; from_santa: number; body: string; created_at: number };
+
+// Who drew this person. Internal only: never shown to them.
+export function santaOf(exchangeId: number, userId: number): number | undefined {
+  return get<{ user_id: number }>(
+    `SELECT ep.user_id FROM exchange_people ep JOIN exchanges e ON e.id = ep.exchange_id
+     WHERE ep.exchange_id = ? AND ep.giftee_id = ? AND e.drawn_at IS NOT NULL`,
+    exchangeId, userId,
+  )?.user_id;
+}
+
+export function santaNotes(exchangeId: number, santaId: number, gifteeId: number): SantaNote[] {
+  return all<SantaNote>(
+    "SELECT id, from_santa, body, created_at FROM santa_messages WHERE exchange_id = ? AND santa_id = ? AND giftee_id = ? ORDER BY created_at, id",
+    exchangeId, santaId, gifteeId,
+  );
+}
+
+// `to` is who the note is for, from the sender's side: their giftee, or their own Santa.
+export function sendSantaNote(
+  exchangeId: number, senderId: number, to: "giftee" | "santa", text: string,
+): { ok: true; recipient: number } | { ok: false; error: string } {
+  const body = text.replace(/\s+/g, " ").trim().slice(0, MAX_SANTA_NOTE);
+  if (!body) return { ok: false, error: "Write something first." };
+  const pair = to === "giftee"
+    ? { santa: senderId, giftee: myMatch(exchangeId, senderId)?.id }
+    : { santa: santaOf(exchangeId, senderId), giftee: senderId };
+  if (!pair.santa || !pair.giftee) return { ok: false, error: "Names haven't been drawn yet." };
+  const n = get<{ n: number }>("SELECT COUNT(*) AS n FROM santa_messages WHERE exchange_id = ? AND santa_id = ? AND giftee_id = ?", exchangeId, pair.santa, pair.giftee)!.n;
+  if (n >= MAX_NOTES_PER_PAIR) return { ok: false, error: "That's a lot of notes! Save some surprises for the big day." };
+  run(
+    "INSERT INTO santa_messages (exchange_id, santa_id, giftee_id, from_santa, body) VALUES (?, ?, ?, ?, ?)",
+    exchangeId, pair.santa, pair.giftee, to === "giftee" ? 1 : 0, body,
+  );
+  return { ok: true, recipient: to === "giftee" ? pair.giftee : pair.santa };
+}

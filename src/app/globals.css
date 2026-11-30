@@ -582,3 +582,9 @@ label.share-opt { flex-wrap: wrap; font-weight: 700; cursor: pointer; }
 /* "Did you buy it?" after a store visit */
 .toast.nudge { border-left: 4px solid var(--accent); align-items: flex-start; }
 .toast.nudge .stack { display: flex; flex-direction: column; }
+
+/* Secret Santa notes */
+.santa-notes { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+.santa-note { align-self: flex-start; max-width: 85%; background: var(--bg-2); border-radius: 14px; padding: 8px 12px; }
+.santa-note.mine { align-self: flex-end; background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
+.text-left { text-align: left; }
