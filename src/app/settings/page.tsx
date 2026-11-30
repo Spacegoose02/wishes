@@ -155,6 +155,29 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
             </ol>
             <p className="tiny muted m0">On a phone, use your browser&apos;s Share button and pick Wishes instead.</p>
           </section>
+          <section id="iphone" className="card stack">
+            <h2 className="m0">📱 Add to Wishes on iPhone and iPad</h2>
+            <p className="small muted m0">
+              iPhones don&apos;t let web apps sit in the Share menu, so make a tiny Shortcut that does it. It takes about a
+              minute, once per phone. After that, tap Share in Safari, Amazon or any store app, pick <strong>Add to Wishes</strong>,
+              and Wishes opens with the link ready to add.
+            </p>
+            <ol className="small m0 stack gap-4">
+              <li>Open the <strong>Shortcuts</strong> app and tap <strong>+</strong> to make a new shortcut. Name it <strong>Add to Wishes</strong>.</li>
+              <li>Tap the <strong>ⓘ</strong> (or the name at the top, then <strong>Details</strong>) and turn on <strong>Show in Share Sheet</strong>. Set it to receive <strong>URLs</strong> and <strong>Safari web pages</strong>.</li>
+              <li>Add the action <strong>URL Encode</strong>. It fills in <em>Shortcut Input</em> by itself.</li>
+              <li>Add the action <strong>Text</strong>, paste the address below, then tap at the very end and insert the <em>URL Encoded Text</em> variable.</li>
+              <li>Add the action <strong>Open URLs</strong>. Tap <strong>Done</strong>.</li>
+            </ol>
+            <div className="row nowrap">
+              <input readOnly value={`${await siteOrigin()}/share?url=`} aria-label="Address for the Text action" />
+              <CopyButton text={`${await siteOrigin()}/share?url=`} />
+            </div>
+            <p className="tiny muted m0">
+              The first time, Safari may ask you to sign in to Wishes. If you put Wishes on your Home Screen, links still open in
+              Safari; that&apos;s fine, your lists are the same.
+            </p>
+          </section>
           <section id="calendar" className="card stack">
             <h2 className="m0">📅 Calendar feed</h2>
             <p className="small muted m0">Birthdays and list dates you can see, in your phone&apos;s calendar. Keep the link to yourself.</p>
