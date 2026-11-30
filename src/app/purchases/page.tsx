@@ -8,6 +8,7 @@ import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking } from "@/components/Tracking";
 import { Avatar } from "@/components/Avatar";
+import { ideasFor } from "@/lib/ideajar";
 
 export const metadata = { title: "My shopping" };
 
@@ -27,11 +28,15 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
     user.id,
   );
   const total = rows.filter((r) => r.status !== "rejected").reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
+  const ideaTotal = ideasFor(user.id).length;
   const todoTotal = todo.reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
   return (
     <div className="narrow-820">
       <Flash searchParams={searchParams} />
-      <h1>🛍️ My shopping</h1>
+      <div className="section-head">
+        <h1 className="m0">🛍️ My shopping</h1>
+        <Link href="/ideas" className="btn small secondary">💡 Idea jar{ideaTotal > 0 ? ` (${ideaTotal})` : ""}</Link>
+      </div>
 
       <section className="section">
         <div className="section-head">

@@ -7,6 +7,7 @@ import { isForUser, sharedInto, sharePeople, sharedWithLabel, shareTargets } fro
 import { SharePicker, ShareAvatars } from "@/components/SharePicker";
 import { AboutProfile } from "@/components/AboutProfile";
 import { canSeeAddress } from "@/lib/profile";
+import { ideaCount } from "@/lib/ideajar";
 import { RenameKid } from "@/components/RenameKid";
 import { all, get } from "@/lib/db";
 import { aiEnabled } from "@/lib/ai";
@@ -264,6 +265,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
   const targets = (homeId: number) => targetsFor.get(homeId)
     ?? targetsFor.set(homeId, shareTargets(user.id, homeId === list.id ? list : getList(homeId)!)).get(homeId)!;
   const mustCount = allItems.filter((i) => i.must_have).length;
+  const jarCount = recipient ? 0 : ideaCount(user.id, list.profile_id);
   // Where to ship: for managers, and for shoppers once they've claimed, bought or chipped in for this person.
   const involved = !recipient && !owner && !!get(
     `SELECT 1 FROM items i JOIN lists l ON l.id = i.list_id WHERE l.profile_id = :p AND i.claimed_by = :u
@@ -371,6 +373,9 @@ export default async function ListPage({ params, searchParams }: { params: Param
             Getting {list.profile_name} something that isn&apos;t on the list? Add it here so nobody else buys the same thing. Everyone shopping for {list.profile_name} sees it, but {list.profile_name} never will.
           </p>
           <ItemForm action={addSurprise} autofill={autofill} screenshot={aiEnabled() ? readScreenshot : undefined} hidden={{ list_id: list.id, claim: 1 }} submitLabel="Add surprise" />
+          <p className="tiny muted m0 mt-8">
+            Not sure yet? <Link href={`/ideas?who=${list.profile_id}`}>💡 Keep it in your idea jar</Link>{jarCount > 0 ? ` (${jarCount} for ${list.profile_name})` : ""}, which only you can see.
+          </p>
         </details>
       )}
 
