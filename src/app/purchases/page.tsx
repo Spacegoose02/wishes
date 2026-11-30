@@ -139,11 +139,11 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
                       </SubmitButton>
                     ))}
                   </div>
-                  <label className="row gap-6 mt-6 nowrap tiny">
+                  <div className="row gap-6 mt-8 nowrap">
                     <span aria-hidden="true">🙈</span>
-                    <input name="hiding_spot" defaultValue={r.hiding_spot} maxLength={MAX_HIDING_SPOT} placeholder="Where it's hidden: top of the hall closet" aria-label={`Where ${r.item_title} is hidden`} />
-                    <SubmitButton name="stage" value={r.stage} className="btn small ghost">Save</SubmitButton>
-                  </label>
+                    <input name="hiding_spot" defaultValue={r.hiding_spot} maxLength={MAX_HIDING_SPOT} placeholder="Where it's hidden" aria-label={`Where ${r.item_title} is hidden`} />
+                    <SubmitButton name="stage" value={r.stage} className="btn small secondary">Save</SubmitButton>
+                  </div>
                 </div>
               </form>
             ))}
