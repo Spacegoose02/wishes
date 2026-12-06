@@ -1,5 +1,5 @@
 import "server-only";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { setRegion } from "./format";
@@ -496,7 +496,12 @@ const MIGRATIONS: string[] = [
 function open(): DatabaseSync {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const db = new DatabaseSync(path.join(DATA_DIR, "wishes.db"));
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  // synchronous = NORMAL is safe with WAL and skips an fsync on every write, which is what
+  // makes saves feel slow on network or FUSE storage (e.g. Unraid's /mnt/user shares).
+  db.exec(
+    "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;" +
+      " PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;",
+  );
   const version = () => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   if (version() < MIGRATIONS.length) {
     // IMMEDIATE takes the write lock up front, so concurrent processes migrate one at a time.
@@ -519,9 +524,23 @@ function open(): DatabaseSync {
 }
 
 // Opened lazily (so builds don't touch it) and reused across hot reloads in dev.
-const g = globalThis as unknown as { __wishesDb?: DatabaseSync };
+const g = globalThis as unknown as { __wishesDb?: DatabaseSync; __wishesStmts?: Map<string, StatementSync> };
 function conn(): DatabaseSync {
   return g.__wishesDb ?? (g.__wishesDb = open());
+}
+
+// Compiling SQL costs more than running these small queries, so each statement is kept
+// and reused. The cache is dropped whenever the connection is.
+function stmt(sql: string): StatementSync {
+  const db = conn();
+  const cache = (g.__wishesStmts ??= new Map());
+  let s = cache.get(sql);
+  if (!s) {
+    s = db.prepare(sql);
+    if (cache.size >= 500) cache.clear();
+    cache.set(sql, s);
+  }
+  return s;
 }
 
 export function dataDir(): string {
@@ -541,19 +560,20 @@ export function vacuumInto(file: string) {
 export function closeDb() {
   const db = g.__wishesDb;
   g.__wishesDb = undefined;
+  g.__wishesStmts = undefined;
   db?.close();
 }
 
 type Param = string | number | bigint | null | Uint8Array;
 
 export function get<T>(sql: string, ...params: Param[]): T | undefined {
-  return conn().prepare(sql).get(...params) as T | undefined;
+  return stmt(sql).get(...params) as T | undefined;
 }
 export function all<T>(sql: string, ...params: Param[]): T[] {
-  return conn().prepare(sql).all(...params) as T[];
+  return stmt(sql).all(...params) as T[];
 }
 export function run(sql: string, ...params: Param[]) {
-  return conn().prepare(sql).run(...params);
+  return stmt(sql).run(...params);
 }
 export function tx<T>(fn: () => T): T {
   const db = conn();
