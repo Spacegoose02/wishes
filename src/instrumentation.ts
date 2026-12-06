@@ -15,7 +15,9 @@ export async function register() {
       console.error(`${name} failed`, e);
     }
   };
+  const { run } = await import("./lib/db");
   const tick = () => {
+    job("expired sessions", () => run("DELETE FROM sessions WHERE expires_at <= unixepoch()"));
     job("yearly list roll", rollYearlyLists);
     job("event reminders", sendEventReminders);
     job("claim nudges", sendClaimNudges);
