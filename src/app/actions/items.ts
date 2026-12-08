@@ -21,6 +21,7 @@ import { unshare } from "@/lib/sharedwishes";
 import { guessCategory, validCategory } from "@/lib/categories";
 import { extractUrls, mapLimit } from "@/lib/links";
 import { storeFromHost } from "@/lib/scrape/stores";
+import { suggestWish, suggestionApproved, withdrawSuggestion } from "@/lib/suggest";
 
 const MAX_BULK_LINKS = 15;
 
@@ -209,6 +210,7 @@ export async function approveWish(form: FormData) {
   const { user, list } = await ownList(item.list_id);
   noSpoil(item, user, list);
   if (item.needs_approval) announceWishes(list, 1, user.id);
+  suggestionApproved(item, user, list);
   approveItem(item.id);
   redirect(`${pageFor(form, item, list)}?ok=Approved#item-${item.id}`);
 }
@@ -286,6 +288,25 @@ export async function addSurprise(form: FormData) {
   const id = insertItem(list.id, f, null, false, { addedBy: user.id, surprise: true });
   if (form.get("claim")) run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ?", user.id, user.name, id);
   redirect(`/lists/${list.id}?ok=${encodeURIComponent(`Surprise added. ${list.profile_name} won't see it.`)}#item-${id}`);
+}
+
+// Suggest a wish for a list you can see but don't manage. It waits for a manager's OK.
+export async function suggestItem(form: FormData) {
+  const { user, list } = await viewList(n(form, "list_id"));
+  if (isManager(user.id, list)) redirect(`/lists/${list.id}`);
+  const f = await withPicture(form, itemFields(form), `/lists/${list.id}`);
+  if (!f.title) redirect(`/lists/${list.id}?error=${encodeURIComponent("Give the wish a name")}`);
+  const id = suggestWish(user, list, f);
+  const who = list.profile_is_primary ? list.profile_name : `one of ${list.profile_name}'s grown-ups`;
+  redirect(`/lists/${list.id}?ok=${encodeURIComponent(`Suggestion sent. It shows up once ${who} approves it.`)}#item-${id}`);
+}
+
+export async function withdrawSuggestedItem(form: FormData) {
+  const item = get<Item>("SELECT * FROM items WHERE id = ?", n(form, "item_id"));
+  if (!item) redirect("/");
+  const { user, list } = await viewList(item.list_id);
+  if (!withdrawSuggestion(user.id, item.id)) redirect(`/lists/${list.id}`);
+  redirect(`/lists/${list.id}?ok=Suggestion+taken+back`);
 }
 
 // Whoever added a surprise can take it back off (managers can too, through Remove).

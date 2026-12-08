@@ -17,8 +17,9 @@ import type { Item, Purchase } from "@/lib/types";
 import { watchesFor } from "@/lib/watches";
 import { seeList } from "@/lib/fresh";
 import { questionsForList, openQuestions, MAX_QUESTION, type Question } from "@/lib/questions";
-import { addItem, importWishes, answerAboutItem, askAboutItem, removeQuestion, addSurprise, removeSurprise, approveWish, archiveItem, bulkAddItems, watchPrice, autofill, readScreenshot, claimItem, compareStores, deleteItem, moveItem, refreshItem, toggleMustHave, updateItem } from "../../actions/items";
+import { addItem, importWishes, answerAboutItem, askAboutItem, removeQuestion, addSurprise, removeSurprise, suggestItem, withdrawSuggestedItem, approveWish, archiveItem, bulkAddItems, watchPrice, autofill, readScreenshot, claimItem, compareStores, deleteItem, moveItem, refreshItem, toggleMustHave, updateItem } from "../../actions/items";
 import { compareRank, MAX_MUST_HAVES } from "@/lib/wishes";
+import { isPendingSuggestion, mySuggestion } from "@/lib/suggest";
 import { isFund, kindInfo } from "@/lib/kinds";
 import { pledgeToItem, recordPurchase, undoPurchase } from "../../actions/purchases";
 import { revealOpen } from "@/lib/reveal";
@@ -189,10 +190,10 @@ export default async function ListPage({ params, searchParams }: { params: Param
   const forViewer = (it: Item) => recipient || isForUser(shares.get(it.id), user.id);
   const fromHere = (it: Item) => (it.list_id === list.id ? undefined : list.id);
   const allItems = [...ownItems, ...sharedIn]
-    .filter((i) => (canManage(i) || !i.needs_approval) && !(recipient && i.surprise));
-  // Who added each surprise gift, for the other shoppers.
+    .filter((i) => (canManage(i) || !i.needs_approval || mySuggestion(user.id, i)) && !(recipient && i.surprise));
+  // Who added each surprise gift (for the other shoppers) or suggested a wish (for the managers).
   const adders = new Map(all<{ id: number; name: string }>(
-    "SELECT id, name FROM users WHERE id IN (SELECT added_by FROM items WHERE list_id = ? AND surprise = 1)", list.id,
+    "SELECT id, name FROM users WHERE id IN (SELECT added_by FROM items WHERE list_id = ? AND (surprise = 1 OR (suggested = 1 AND needs_approval = 1)))", list.id,
   ).map((u) => [u.id, u.name]));
   // The list's own person only sees what they marked themselves.
   const purchases = recipient
@@ -366,6 +367,16 @@ export default async function ListPage({ params, searchParams }: { params: Param
         </details>
       )}
 
+      {!owner && (
+        <details className="card mt-12" id="suggest">
+          <summary>💡 Suggest a wish</summary>
+          <p className="small muted m0 mb-6">
+            Know something {list.profile_name} would love? Suggest it for this list. {list.profile_is_primary ? list.profile_name : `${list.profile_name}'s grown-ups`} will get a note, and it shows up for everyone once they approve it.
+          </p>
+          <ItemForm action={suggestItem} autofill={autofill} screenshot={aiEnabled() ? readScreenshot : undefined} hidden={{ list_id: list.id }} submitLabel="Send suggestion" />
+        </details>
+      )}
+
       {!recipient && (
         <details className="card mt-12" id="surprise">
           <summary>🤫 Add a surprise gift</summary>
@@ -489,7 +500,11 @@ export default async function ListPage({ params, searchParams }: { params: Param
                       )}
                       <div className="row gap-8" style={{ marginTop: 2 }}>
                         {isNew(it) ? <span className="pill good">✨ New</span> : null}
-                        {it.needs_approval ? <span className="pill accent">🧒 Waiting for approval</span> : null}
+                        {it.needs_approval ? (
+                          isPendingSuggestion(it)
+                            ? <span className="pill accent">💡 Suggested by {it.added_by === user.id ? "you" : (it.added_by && adders.get(it.added_by)) || "someone"}{manage ? "" : ", waiting for approval"}</span>
+                            : <span className="pill accent">🧒 Waiting for approval</span>
+                        ) : null}
                         {it.surprise ? <span className="pill accent" title={`${list.profile_name} can't see this`}>🤫 Surprise{it.added_by && adders.has(it.added_by) ? ` from ${it.added_by === user.id ? "you" : adders.get(it.added_by)}` : ""}</span> : null}
                         {people ? (
                           <span className="pill shared" title={`One wish for ${people.map((p) => p.profile_name).join(" and ")}. Claiming it covers everyone.`}>
@@ -547,8 +562,11 @@ export default async function ListPage({ params, searchParams }: { params: Param
                         <ClaimButton itemId={it.id} claimed={claimedByMe} action={claimItem} from={from} />
                       )}
                       {manage && (
-                        <form action={deleteItem}><Hidden item={it.id} from={from} /><SubmitButton className="btn small danger" confirm="Tap again to remove">🗑️ Remove item</SubmitButton></form>
+                        <form action={deleteItem}><Hidden item={it.id} from={from} /><SubmitButton className="btn small danger" confirm="Tap again to remove">{isPendingSuggestion(it) ? "✖ No thanks" : "🗑️ Remove item"}</SubmitButton></form>
                       )}
+                      {mySuggestion(user.id, it) && !manage ? (
+                        <form action={withdrawSuggestedItem}><Hidden item={it.id} /><SubmitButton className="btn small ghost" confirm="Tap again to take it back">↩ Take back</SubmitButton></form>
+                      ) : (
                       <Menu label={`More for ${it.title}`}>
                         {it.url && (
                           <form action={refreshItem}><Hidden item={it.id} from={from} /><SubmitButton className="menu-item" pendingLabel="Checking…">↻ Check price</SubmitButton></form>
@@ -570,8 +588,9 @@ export default async function ListPage({ params, searchParams }: { params: Param
                           </>
                         )}
                       </Menu>
+                      )}
                     </div>
-                    {mine && remaining > 0 && (
+                    {mine && remaining > 0 && !it.needs_approval && (
                       <form action={recordPurchase} className="full">
                         <Hidden item={it.id} from={from} />
                         <input type="hidden" name="note" value="Got it myself" />
