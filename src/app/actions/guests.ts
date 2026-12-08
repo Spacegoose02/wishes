@@ -44,7 +44,12 @@ export async function guestDeleteItem(form: FormData) {
   const token = s(form, "token");
   const g = guestByToken(token);
   if (!g || !g.can_edit) redirect("/");
-  const item = get<Item>("SELECT * FROM items WHERE id = ? AND list_id = ? AND surprise = 0", n(form, "item_id"), g.list_id);
+  // A guest link can be forwarded, so it only takes back wishes that guest added, never the
+  // rest of the list.
+  const item = get<Item>(
+    "SELECT * FROM items WHERE id = ? AND list_id = ? AND surprise = 0 AND created_by_guest = ? COLLATE NOCASE",
+    n(form, "item_id"), g.list_id, g.email,
+  );
   const list = getList(g.list_id);
   if (item && list) {
     const tell = peopleBuying(item).filter((uid) => !isRecipient(uid, list));
@@ -61,7 +66,10 @@ export async function guestRecordPurchase(form: FormData) {
   const token = s(form, "token");
   const g = guestByToken(token);
   if (!g) redirect("/");
-  const item = get<Item>("SELECT * FROM items WHERE id = ? AND list_id = ? AND surprise = 0", n(form, "item_id"), g.list_id);
+  const item = get<Item>(
+    "SELECT * FROM items WHERE id = ? AND list_id = ? AND surprise = 0 AND needs_approval = 0 AND archived_at IS NULL",
+    n(form, "item_id"), g.list_id,
+  );
   const list = getList(g.list_id);
   if (!item || !list) redirect(`/s/${token}`);
   const pending = !!list.review_purchases;

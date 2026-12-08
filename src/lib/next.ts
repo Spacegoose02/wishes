@@ -14,3 +14,8 @@ export function nextQuery(raw: unknown, join: "?" | "&" = "?"): string {
   const next = safeNext(raw);
   return next === "/" ? "" : `${join}next=${encodeURIComponent(next)}`;
 }
+
+// A same-site path to go back to after a form, or the fallback ("//elsewhere" is another site).
+export function localBack(raw: string, fallback: string): string {
+  return raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") ? raw : fallback;
+}

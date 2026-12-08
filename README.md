@@ -71,6 +71,7 @@ All settings are environment variables; see [.env.example](.env.example).
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME`, `OIDC_SCOPES` | Fallbacks for single sign-on, which is easier to set up in Settings → Server. Redirect URI: `${APP_URL}/auth/oidc/callback`. |
 | `OIDC_AUTO_CREATE`, `OIDC_SKIP_2FA`, `OIDC_SHOW_BUTTON` | Create accounts on first SSO login (default on); skip local 2FA for SSO users; show the button on the sign-in page (default on). |
 | `TRUSTED_EMAIL_HEADER` | Forward-auth header with the signed-in email, e.g. `Remote-Email`. Only set this when Wishes is reachable *only* through your proxy. |
+| `TRUSTED_PROXY_SECRET` | With forward auth: a long random value the proxy adds to every request as `X-Wishes-Proxy-Secret`. The email header is ignored without it, so it can't be faked on paths the proxy doesn't guard (guest links, `/api`). |
 | `DISABLE_PASSWORD_LOGIN` | `true` for SSO-only. |
 | `PRICE_CHECK_HOURS` | Price re-check interval per item (default 24, `0` off). |
 | `FLARESOLVERR_URL` | Optional FlareSolverr endpoint for bot-walled store pages. |
@@ -83,7 +84,7 @@ All settings are environment variables; see [.env.example](.env.example).
 
 Tinyauth works either way:
 - **OIDC**: create a client in Tinyauth with the redirect URI shown in Settings → Server → Single sign-on (`https://your-wishes-address/auth/oidc/callback`), then paste the issuer URL, client ID and secret into that card. The secret is stored in the Wishes database, never in the code. Everyone can link their own account under Settings → Sign-in & 2FA, and admins can link anyone by their Tinyauth email under People.
-- **Forward auth**: put Wishes behind Tinyauth in your proxy and set `TRUSTED_EMAIL_HEADER=Remote-Email`.
+- **Forward auth**: put Wishes behind Tinyauth in your proxy and set `TRUSTED_EMAIL_HEADER=Remote-Email`. Also set `TRUSTED_PROXY_SECRET` and have the proxy send it (in Nginx Proxy Manager: `proxy_set_header X-Wishes-Proxy-Secret "...";` under Advanced), and have it overwrite `Remote-Email` on every path.
 
 ## Develop
 

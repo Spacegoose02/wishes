@@ -174,8 +174,9 @@ export default async function ListPage({ params, searchParams }: { params: Param
   const clipped = shared ? clipDefaults(sp) : null;
 
   // Kid-mode wishes stay with the list's managers until one of them approves.
+  // Not ordered by "bought": the list's own person would see bought wishes drift down on ties.
   // Shared wishes from a sibling's list show here too (still one wish, so one claim covers both).
-  const ownItems = all<Item>("SELECT * FROM items WHERE list_id = ? AND archived_at IS NULL ORDER BY purchased, priority DESC, created_at DESC", list.id);
+  const ownItems = all<Item>("SELECT * FROM items WHERE list_id = ? AND archived_at IS NULL ORDER BY priority DESC, created_at DESC, id DESC", list.id);
   const sharedIn = sharedInto(list.id);
   const sharedInIds = sharedIn.map((i) => i.id);
   const shares = sharePeople([...ownItems.map((i) => i.id), ...sharedInIds]);
