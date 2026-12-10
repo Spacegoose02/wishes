@@ -122,27 +122,27 @@ export function shareableFamilies(userId: number): (Family & { connected: number
 }
 
 // People who can currently see lists in the owner's families (for "hide from" and co-owner pickers).
-export function familyPeople(userId: number): Pick<User, "id" | "name" | "avatar">[] {
+// With connected = false, only people in the user's own families: connected families can see
+// lists shared with them, but don't get to edit kids' profiles or take over lists.
+export function familyPeople(userId: number, connected = true): Pick<User, "id" | "name" | "avatar">[] {
   return all<Pick<User, "id" | "name" | "avatar">>(
     `SELECT DISTINCT u.id, u.name, u.avatar FROM users u
      JOIN family_members b ON b.user_id = u.id
      WHERE b.family_id IN (
        SELECT family_id FROM family_members WHERE user_id = ?
-       UNION
+       ${connected ? `UNION
        SELECT CASE WHEN fl.family_a = m.family_id THEN fl.family_b ELSE fl.family_a END
-       FROM family_links fl JOIN family_members m ON m.family_id IN (fl.family_a, fl.family_b) WHERE m.user_id = ?
+       FROM family_links fl JOIN family_members m ON m.family_id IN (fl.family_a, fl.family_b) WHERE m.user_id = ?` : ""}
      ) AND u.id != ? ORDER BY u.name`,
-    userId,
-    userId,
-    userId,
+    ...(connected ? [userId, userId, userId] : [userId, userId]),
   );
 }
 
 export type FamilyProfile = Profile & { owner_name: string };
 
 // Profiles belonging to other people in the user's families (their own and their kids').
-export function familyProfiles(userId: number): FamilyProfile[] {
-  const ids = familyPeople(userId).map((p) => p.id);
+export function familyProfiles(userId: number, connected = true): FamilyProfile[] {
+  const ids = familyPeople(userId, connected).map((p) => p.id);
   if (!ids.length) return [];
   return all<FamilyProfile>(
     `SELECT p.*, u.name AS owner_name FROM profiles p JOIN users u ON u.id = p.user_id
@@ -151,12 +151,12 @@ export function familyProfiles(userId: number): FamilyProfile[] {
   );
 }
 
-// A kid profile can be edited by the parent who made it and by anyone in the same family.
-// Grown-ups' own profiles stay theirs alone.
+// A kid profile can be edited by the parent who made it and by anyone in the same family
+// (not connected families). Grown-ups' own profiles stay theirs alone.
 export function canEditProfile(userId: number, profile: Profile): boolean {
   if (profile.user_id === userId) return true;
   if (profile.is_primary) return false;
-  return familyPeople(userId).some((p) => p.id === profile.user_id);
+  return familyPeople(userId, false).some((p) => p.id === profile.user_id);
 }
 
 // The profile a list is for, with its About details. A stand-in profile for someone who has their
