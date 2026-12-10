@@ -1,9 +1,9 @@
 import "server-only";
+import crypto from "node:crypto";
 import { redirect } from "next/navigation";
 import { get, run } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getList, isManager, isRecipient, listAccess, familyPeople, type ListWithOwner } from "@/lib/access";
-import { randomToken } from "@/lib/crypto";
 import { fetchProduct, normalizeUrl, type ProductInfo } from "@/lib/scrape";
 import { storeFromHost } from "@/lib/scrape/stores";
 import { parseMoney } from "@/lib/format";
@@ -68,9 +68,24 @@ export function saveShares(form: FormData, item: Pick<Item, "id" | "list_id" | "
   setShares(item, form.getAll("share_list_id").map(Number).filter((x) => Number.isInteger(x) && x > 0), userId);
 }
 
+// About 40 random bits after the word (8 letters from 32, no look-alikes like O/0 or I/1), so
+// a family code can't be guessed. Older, shorter codes keep working until they're renewed.
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export function inviteCode(): string {
   const words = ["GOOSE", "RACCOON", "STAR", "MAPLE", "COMET", "PICKLE", "WAFFLE", "OTTER", "SPROUT", "PEBBLE"];
-  return `${words[Math.floor(Math.random() * words.length)]}-${randomToken(4).toUpperCase().replace(/[^A-Z0-9]/g, "X").slice(0, 5)}`;
+  const tail = Array.from({ length: 8 }, () => CODE_LETTERS[crypto.randomInt(CODE_LETTERS.length)]).join("");
+  return `${words[crypto.randomInt(words.length)]}-${tail}`;
+}
+
+// Wrong family codes per person: a few typos are fine, a guessing run is not.
+const codeMisses = new Map<number, number[]>();
+export function codeGuessBlocked(userId: number, now = Date.now()): boolean {
+  const recent = (codeMisses.get(userId) ?? []).filter((t) => now - t < 3_600_000);
+  codeMisses.set(userId, recent);
+  return recent.length >= 10;
+}
+export function codeMissed(userId: number, now = Date.now()) {
+  codeMisses.set(userId, [...(codeMisses.get(userId) ?? []), now]);
 }
 
 export function setHiddenUsers(listId: number, ownerId: number, ids: number[]) {

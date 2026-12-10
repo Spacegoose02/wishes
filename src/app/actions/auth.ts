@@ -10,6 +10,7 @@ import { mailEnabled, sendMail } from "@/lib/mail";
 import { siteOrigin } from "@/lib/origin";
 import { createReset, EMAIL_RESET_HOURS, redeemReset } from "@/lib/resets";
 import { unlinkSso } from "@/lib/sso";
+import { clientAddress } from "@/lib/origin";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -30,9 +31,12 @@ function fail(...keys: string[]) {
     attempts.set(key, a);
   }
 }
+// The first X-Forwarded-For entry is whatever the browser claimed (proxies append to it), so
+// using it let one client dodge the per-address limit. X-Real-IP (set by Nginx Proxy Manager)
+// or the last hop the proxy added can't be faked from outside.
 async function clientIp(): Promise<string> {
   const h = await headers();
-  return `ip:${h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "local"}`;
+  return `ip:${clientAddress(h)}`;
 }
 
 export async function login(form: FormData) {

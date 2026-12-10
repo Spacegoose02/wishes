@@ -73,6 +73,15 @@ describe("list visibility", () => {
     expect(access.sharedWithMe(dad.id).some((x) => x.id === l.id)).toBe(true);
   });
 
+  it("a secret list for a grown-up stays hidden from them even if 'hide from' is cleared", () => {
+    const standIn = Number(db.run("INSERT INTO profiles (user_id, name, linked_user_id) VALUES (?, 'Dad', ?)", mom.id, dad.id).lastInsertRowid);
+    const l = list(standIn);
+    expect(access.listAccess(dad, l)).toBe("none");
+    expect(access.sharedWithMe(dad.id).some((x) => x.id === l.id)).toBe(false);
+    expect(access.listShoppers(l.id)).not.toContain(dad.id);
+    expect(access.listAccess(cousin, l)).toBe("viewer");
+  });
+
   it("co-owners manage the list", () => {
     const l = list(profileOf(mom, "Kiddo"));
     db.run("INSERT INTO list_owners (list_id, user_id) VALUES (?, ?)", l.id, dad.id);

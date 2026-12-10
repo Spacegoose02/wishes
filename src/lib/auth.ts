@@ -1,4 +1,5 @@
 import "server-only";
+import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { get, run, tx } from "./db";
@@ -53,14 +54,29 @@ export async function getUser(): Promise<User | undefined> {
 
 // Forward-auth support (Tinyauth, Authelia, Authentik proxy outposts): trust the email
 // header set by the reverse proxy. Only enable when the app is unreachable except via the proxy.
+//
+// A reverse proxy passes along any header the browser sends unless it overwrites it, so on
+// paths the proxy doesn't guard (guest links, the API) anyone could send the email header
+// themselves. TRUSTED_PROXY_SECRET closes that: the proxy adds X-Wishes-Proxy-Secret with the
+// same value, and the email header only counts when it's there.
+export function proxySecretOk(sent: string | null, secret = process.env.TRUSTED_PROXY_SECRET): boolean {
+  if (!secret) return true;
+  if (!sent) return false;
+  const a = Buffer.from(sha256(sent)), b = Buffer.from(sha256(secret));
+  return crypto.timingSafeEqual(a, b);
+}
+
 async function proxyHeaderUser(): Promise<User | undefined> {
   const headerName = process.env.TRUSTED_EMAIL_HEADER;
   if (!headerName) return undefined;
   const h = await headers();
+  if (!proxySecretOk(h.get("x-wishes-proxy-secret"))) return undefined;
   const email = h.get(headerName)?.trim().toLowerCase();
   if (!email || !email.includes("@")) return undefined;
   let u = get<User>("SELECT * FROM users WHERE email = ?", email);
   if (!u) {
+    // Closed sign-ups stay closed for forward-auth too.
+    if (!signupAllowed()) return undefined;
     const name = h.get(process.env.TRUSTED_NAME_HEADER || "remote-name") || email.split("@")[0];
     const id = createUser({ email, name });
     u = get<User>("SELECT * FROM users WHERE id = ?", id);

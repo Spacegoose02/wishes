@@ -18,8 +18,11 @@ const LIST_SELECT = `
   FROM lists l JOIN profiles p ON p.id = l.profile_id`;
 
 // Visibility rule for a viewer who does not manage the list.
+// A secret list made for a grown-up (a stand-in profile linked to their login) is never
+// visible to them, even if someone edits the list's "hide from" choices later.
 const VISIBLE_TO = `
   p.user_id != :uid
+  AND (p.linked_user_id IS NULL OR p.linked_user_id != :uid)
   AND NOT EXISTS (SELECT 1 FROM list_owners o WHERE o.list_id = l.id AND o.user_id = :uid)
   AND NOT EXISTS (SELECT 1 FROM list_hidden_users h WHERE h.list_id = l.id AND h.user_id = :uid)
   AND (
