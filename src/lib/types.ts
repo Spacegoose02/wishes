@@ -88,6 +88,7 @@ export type Item = {
   kind: "product" | "experience" | "gift_card" | "fund";
   archive_reason: "" | "received" | "unwanted";
   surprise: number;
+  suggested: number;
   rank: number | null;
   added_by: number | null;
   claimed_at: number | null;

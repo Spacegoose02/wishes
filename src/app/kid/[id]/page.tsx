@@ -24,7 +24,7 @@ export default async function KidMode({ params, searchParams }: { params: Promis
   const lists = all<WishList>("SELECT * FROM lists WHERE profile_id = ? ORDER BY created_at DESC", profile.id);
   const sp = await searchParams;
   const list = lists.find((l) => l.id === Number(sp.list)) ?? (lists.length === 1 ? lists[0] : undefined);
-  const items = list ? all<Item>("SELECT * FROM items WHERE list_id = ? AND archived_at IS NULL AND surprise = 0 ORDER BY created_at DESC", list.id) : [];
+  const items = list ? all<Item>("SELECT * FROM items WHERE list_id = ? AND archived_at IS NULL AND surprise = 0 AND NOT (suggested = 1 AND needs_approval = 1) ORDER BY created_at DESC", list.id) : [];
   // Wishes shared with a brother or sister show here too.
   const shared = list ? sharedInto(list.id).filter((i) => !i.needs_approval) : [];
 

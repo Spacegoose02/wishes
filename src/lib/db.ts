@@ -491,6 +491,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE purchases ADD COLUMN stage TEXT NOT NULL DEFAULT 'bought';
   ALTER TABLE purchases ADD COLUMN hiding_spot TEXT NOT NULL DEFAULT '';
   `,
+  // 37: wishes suggested by someone who doesn't manage the list wait for a manager's OK
+  `
+  ALTER TABLE items ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 function open(): DatabaseSync {

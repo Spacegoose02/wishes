@@ -25,13 +25,13 @@ export type WishFields = {
 // Saves a new wish (and its first price, if it has one). Returns the new wish's id.
 export function insertItem(
   listId: number, f: WishFields, guest: string | null = null, needsApproval = false,
-  opts: { addedBy?: number; surprise?: boolean } = {},
+  opts: { addedBy?: number; surprise?: boolean; suggested?: boolean } = {},
 ): number {
   const r = run(
-    `INSERT INTO items (list_id, title, url, store, price_cents, image_url, notes, priority, quantity, created_by_guest, price_checked_at, category, variant, color, size, needs_approval, kind, added_by, surprise)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO items (list_id, title, url, store, price_cents, image_url, notes, priority, quantity, created_by_guest, price_checked_at, category, variant, color, size, needs_approval, kind, added_by, surprise, suggested)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     listId, f.title, f.url, f.store, f.price, f.image_url, f.notes, f.priority, f.quantity, guest,
-    null, f.category, f.variant, f.color, f.size, needsApproval ? 1 : 0, f.kind ?? "product", opts.addedBy ?? null, opts.surprise ? 1 : 0,
+    null, f.category, f.variant, f.color, f.size, needsApproval ? 1 : 0, f.kind ?? "product", opts.addedBy ?? null, opts.surprise ? 1 : 0, opts.suggested ? 1 : 0,
   );
   const id = Number(r.lastInsertRowid);
   if (f.price) run("INSERT INTO price_history (item_id, price_cents, store) VALUES (?, ?, ?)", id, f.price, f.store);

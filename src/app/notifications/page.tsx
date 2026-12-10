@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 export const metadata = { title: "Alerts" };
 
 const ICON: Record<string, string> = {
-  deal: "🏷️", family: "🏡", purchase: "🧾", info: "💡", approval: "🧒", badge: "🌟", pledge: "🤝",
+  deal: "🏷️", family: "🏡", purchase: "🧾", info: "💡", approval: "🧒", suggestion: "💡", badge: "🌟", pledge: "🤝",
   reminder: "⏰", santa: "🎅", thanks: "💌", unwanted: "🙅", question: "❓", answer: "💬", new_wishes: "✨",
 };
 
