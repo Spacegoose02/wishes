@@ -30,11 +30,12 @@ function listsOf(profileId: number): ApiList[] {
   );
 }
 
-// Profiles the key's owner can add wishes for: their own, their kids, and kids in their families.
+// Profiles the key's owner can add wishes for: their own, their kids, and kids in their own
+// families (not connected ones).
 // Stand-in profiles for other grown-ups (secret idea lists) are left out.
 export function apiProfiles(user: User): Profile[] {
   const mine = myProfiles(user.id).filter((p) => !p.linked_user_id);
-  const kin = familyProfiles(user.id).filter((p) => !p.is_primary && !p.linked_user_id);
+  const kin = familyProfiles(user.id, false).filter((p) => !p.is_primary && !p.linked_user_id);
   const seen = new Set<number>();
   return [...mine, ...kin].filter((p) => !seen.has(p.id) && seen.add(p.id));
 }

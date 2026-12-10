@@ -102,7 +102,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
   const profiles = myProfiles(user.id);
   const primary = profiles.find((p) => p.is_primary);
   const others = profiles.filter((p) => !p.is_primary);
-  const familyKids = familyProfiles(user.id).filter((p) => !p.is_primary && !p.linked_user_id);
+  const familyKids = familyProfiles(user.id, false).filter((p) => !p.is_primary && !p.linked_user_id);
   const editId = Number(sp.edit) || 0;
   const collection = parseCollection(user.unlocked_avatars);
   const badges = parseBadges(user.badges);

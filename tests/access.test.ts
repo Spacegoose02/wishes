@@ -108,4 +108,12 @@ describe("profile editing", () => {
     expect(access.canEditProfile(stranger.id, kid)).toBe(false);
     expect(access.canEditProfile(dad.id, momsOwn)).toBe(false);
   });
+
+  it("connected families can't edit kid profiles", () => {
+    const kid = db.get<Profile>("SELECT * FROM profiles WHERE user_id = ? AND is_primary = 0", mom.id)!;
+    expect(access.canEditProfile(grandma.id, kid)).toBe(false);
+    expect(access.familyPeople(grandma.id).map((p) => p.id)).toContain(mom.id);
+    expect(access.familyPeople(grandma.id, false).map((p) => p.id)).not.toContain(mom.id);
+    expect(access.familyProfiles(grandma.id, false).some((p) => p.id === kid.id)).toBe(false);
+  });
 });

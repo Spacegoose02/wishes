@@ -17,8 +17,11 @@ export async function createList(form: FormData) {
   if (!title) redirect("/lists/new?error=Give+your+list+a+name");
   const target = s(form, "for");
   const newName = s(form, "new_name").slice(0, 60);
-  const secret = !!form.get("secret");
+  let secret = !!form.get("secret");
   const people = familyPeople(user.id);
+  // Someone in a connected family only gets secret gift-idea lists (on your own stand-in
+  // profile). Lists on their real profile, which would make you a co-owner, need the same family.
+  const ownFamily = new Set(familyPeople(user.id, false).map((p) => p.id));
   const vis = ["private", "family"].includes(s(form, "visibility")) ? s(form, "visibility") : "family";
 
   const id = tx(() => {
@@ -31,6 +34,7 @@ export async function createList(form: FormData) {
     } else if (target.startsWith("u:")) {
       const other = people.find((p) => p.id === Number(target.slice(2)));
       if (!other) return 0;
+      if (!ownFamily.has(other.id)) secret = true;
       if (secret) {
         // A profile I manage that stands for them, so the list stays out of their view.
         profile = get<Profile>("SELECT * FROM profiles WHERE user_id = ? AND linked_user_id = ?", user.id, other.id);
@@ -44,7 +48,7 @@ export async function createList(form: FormData) {
       }
     } else if (target.startsWith("p:")) {
       const p = get<Profile>("SELECT * FROM profiles WHERE id = ?", Number(target.slice(2)));
-      if (p && (p.user_id === user.id || people.some((x) => x.id === p.user_id))) profile = p;
+      if (p && (p.user_id === user.id || (ownFamily.has(p.user_id) && !p.linked_user_id))) profile = p;
     }
     if (!profile) return 0;
     const r = run(
