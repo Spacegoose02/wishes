@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
-import { daysUntil, formatMoney, formatDate } from "@/lib/format";
+import { daysUntil, formatMoney } from "@/lib/format";
 import { budgetPeople, budgetsFor, spendByPerson, toBuy } from "@/lib/shopping";
 import { saveBudget, saveGiftStage } from "../actions/purchases";
 import { closetSummary, MAX_HIDING_SPOT, STAGES, stageInfo } from "@/lib/giftstage";
@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking } from "@/components/Tracking";
 import { Avatar } from "@/components/Avatar";
 import { ideasFor } from "@/lib/ideajar";
+import { When } from "@/components/When";
 
 export const metadata = { title: "My shopping" };
 
@@ -165,7 +166,7 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
                   {r.quantity > 1 ? `${r.quantity} × ` : ""}{r.item_title} <span className="muted">for {r.for_name}</span>
                 </div>
                 <div className="tiny muted">
-                  <Link href={`/lists/${r.list_id}`}>{r.list_title}</Link> · {formatDate(r.created_at)}
+                  <Link href={`/lists/${r.list_id}`}>{r.list_title}</Link> · <When at={r.created_at} />
                   {r.store ? ` · ${r.store}` : ""}{r.status === "pending" ? " · waiting for review" : r.status === "rejected" ? " · not confirmed" : ""}
                   {r.status !== "rejected" ? ` · ${stageInfo(r.stage).icon} ${stageInfo(r.stage).label}` : ""}
                 </div>

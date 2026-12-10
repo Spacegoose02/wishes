@@ -1,6 +1,6 @@
 // Background jobs, swept hourly: yearly lists rolling forward, week-before event reminders,
 // nudges about old claims never marked bought, nightly backups,
-// and periodic price checks for deal alerts (off when PRICE_CHECK_HOURS=0).
+// periodic price checks for deal alerts (off when PRICE_CHECK_HOURS=0), and copying store photos.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "production") return;
   const hours = Number(process.env.PRICE_CHECK_HOURS ?? 24);
@@ -8,6 +8,7 @@ export async function register() {
   const { rollYearlyLists } = await import("./lib/lists");
   const { sendEventReminders, sendClaimNudges } = await import("./lib/reminders");
   const { nightlyBackup } = await import("./lib/backup");
+  const { cacheStorePhotos } = await import("./lib/photos");
   const job = (name: string, fn: () => unknown) => {
     try {
       fn();
@@ -26,4 +27,8 @@ export async function register() {
   };
   setTimeout(tick, 60_000);
   setInterval(tick, 60 * 60_000); // each item is re-checked every PRICE_CHECK_HOURS
+  // New wishes' store photos are copied onto the server within a few minutes.
+  const photos = () => cacheStorePhotos().catch((e) => console.error("photo copy failed", e));
+  setTimeout(photos, 90_000);
+  setInterval(photos, 5 * 60_000);
 }

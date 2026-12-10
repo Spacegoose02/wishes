@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { formatDate } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { markAllRead } from "../actions/account";
 import { SubmitButton } from "@/components/SubmitButton";
+import { When } from "@/components/When";
 
 export const metadata = { title: "Alerts" };
 
@@ -31,7 +31,7 @@ export default async function NotificationsPage() {
             <span style={{ fontSize: "1.3rem" }}>{ICON[r.kind] ?? "💡"}</span>
             <div className="grow">
               <div className="msg">{r.link ? <Link href={r.link}>{r.message}</Link> : r.message}</div>
-              <div className="tiny muted">{formatDate(r.created_at, true)}</div>
+              <div className="tiny muted"><When at={r.created_at} time /></div>
             </div>
           </div>
         ))}

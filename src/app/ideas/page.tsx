@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { formatMoney, formatDate, currencySymbol } from "@/lib/format";
+import { formatMoney, currencySymbol } from "@/lib/format";
 import { ideasFor, jarPeople, surpriseTargets } from "@/lib/ideajar";
 import { dropIdea, ideaToSurprise, saveIdea } from "../actions/ideajar";
 import { Avatar } from "@/components/Avatar";
 import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
+import { When } from "@/components/When";
 
 export const metadata = { title: "Idea jar" };
 
@@ -74,7 +75,7 @@ export default async function IdeaJarPage({ searchParams }: { searchParams: SP }
                       <div className="grow min-0">
                         <strong>{idea.url ? <a href={idea.url} target="_blank" rel="noopener noreferrer nofollow">{idea.title}</a> : idea.title}</strong>
                         <div className="tiny muted">
-                          for {p?.name ?? "someone"} · {formatDate(idea.created_at)}
+                          for {p?.name ?? "someone"} · <When at={idea.created_at} />
                           {idea.price_cents ? ` · ${formatMoney(idea.price_cents)}` : ""}
                         </div>
                         {idea.notes && <p className="small m0 mt-4">{idea.notes}</p>}

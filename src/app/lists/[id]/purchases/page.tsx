@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getList, isManager, isRecipient, listAccess } from "@/lib/access";
 import { all } from "@/lib/db";
-import { formatMoney, formatDate } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import type { Purchase } from "@/lib/types";
 import { reviewPurchase, undoPurchase } from "../../../actions/purchases";
 import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking } from "@/components/Tracking";
 import { canSeeTracking } from "@/lib/tracking";
+import { When } from "@/components/When";
 
 export const metadata = { title: "Purchases" };
 
@@ -84,7 +85,7 @@ export default async function PurchasesPage({ params, searchParams }: { params: 
                     </td>
                     <td>{p.buyer_name}</td>
                     <td>{p.price_cents ? formatMoney(p.price_cents * p.quantity) : "—"}{p.store && <div className="tiny muted">{p.store}</div>}</td>
-                    <td className="small">{formatDate(p.created_at)}</td>
+                    <td className="small"><When at={p.created_at} /></td>
                     <td className="small">{STATUS[p.status]}</td>
                     <td>
                       {(p.buyer_user_id === user.id || manager) && (

@@ -8,6 +8,7 @@ import { deleteExchange, drawExchange, markSantaDone, saveExchange, sendSantaMes
 import { Avatar } from "@/components/Avatar";
 import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
+import { When } from "@/components/When";
 
 export const metadata = { title: "Secret Santa" };
 
@@ -21,7 +22,7 @@ function Notes({ id, exchangeId, notes, iAmSanta, other, to, placeholder }: { id
             const mine = !!m.from_santa === iAmSanta;
             return (
               <div key={m.id} className={`santa-note${mine ? " mine" : ""}`}>
-                <span className="tiny muted">{mine ? "You" : other} · {formatDate(m.created_at, true)}</span>
+                <span className="tiny muted">{mine ? "You" : other} · <When at={m.created_at} time /></span>
                 <p className="small m0">{m.body}</p>
               </div>
             );

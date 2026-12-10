@@ -5,10 +5,9 @@ import { redirect } from "next/navigation";
 import { get, run, tx } from "./db";
 import { randomToken, sha256 } from "./crypto";
 import type { User } from "./types";
-import { nextQuery, PATH_HEADER } from "./next";
+import { nextQuery, PATH_HEADER, SESSION_COOKIE, SESSION_DAYS } from "./next";
 
-const COOKIE = "wishes_session";
-const SESSION_DAYS = 30;
+const COOKIE = SESSION_COOKIE;
 
 async function isSecure(): Promise<boolean> {
   if (process.env.COOKIE_SECURE) return process.env.COOKIE_SECURE === "true";
@@ -39,10 +38,16 @@ export async function destroySession() {
 async function sessionRow() {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return undefined;
-  return get<{ id: string; user_id: number; pending_2fa: number; expires_at: number }>(
+  const s = get<{ id: string; user_id: number; pending_2fa: number; expires_at: number }>(
     "SELECT * FROM sessions WHERE id = ? AND expires_at > unixepoch()",
     sha256(token),
   );
+  // Sign-ins last 30 days from the last visit, not from signing in, so people who use the
+  // app don't get signed out. Moved forward at most once a day to keep page loads read-only.
+  if (s && !s.pending_2fa && s.expires_at < Date.now() / 1000 + (SESSION_DAYS - 1) * 86400) {
+    run("UPDATE sessions SET expires_at = unixepoch() + ? WHERE id = ?", SESSION_DAYS * 86400, s.id);
+  }
+  return s;
 }
 
 export async function getUser(): Promise<User | undefined> {

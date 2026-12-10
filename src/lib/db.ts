@@ -495,6 +495,26 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE items ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0;
   `,
+  // 38: lookups by person (sign-ins, profiles, families, co-owned lists, claims) and price history by wish
+  `
+  CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+  CREATE INDEX IF NOT EXISTS idx_profiles_user ON profiles(user_id);
+  CREATE INDEX IF NOT EXISTS idx_profiles_linked ON profiles(linked_user_id);
+  CREATE INDEX IF NOT EXISTS idx_family_members_user ON family_members(user_id);
+  CREATE INDEX IF NOT EXISTS idx_list_owners_user ON list_owners(user_id);
+  CREATE INDEX IF NOT EXISTS idx_items_claimed_by ON items(claimed_by);
+  CREATE INDEX IF NOT EXISTS idx_price_history_item ON price_history(item_id, checked_at);
+  CREATE INDEX IF NOT EXISTS idx_purchases_buyer ON purchases(buyer_user_id);
+  `,
+  // 39: store photos are copied onto the server; image_source keeps the store's own address
+  `
+  ALTER TABLE items ADD COLUMN image_source TEXT NOT NULL DEFAULT '';
+  ALTER TABLE items ADD COLUMN image_cache_tried_at INTEGER;
+  -- A new store picture gets copied soon, even if the old one couldn't be.
+  CREATE TRIGGER items_image_changed AFTER UPDATE OF image_url ON items
+  WHEN NEW.image_url <> OLD.image_url AND NEW.image_url LIKE 'http%'
+  BEGIN UPDATE items SET image_cache_tried_at = NULL WHERE id = NEW.id; END;
+  `,
 ];
 
 function open(): DatabaseSync {
