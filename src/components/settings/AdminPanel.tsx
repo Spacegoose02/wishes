@@ -15,6 +15,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { ADMIN_RESET_HOURS } from "@/lib/resets";
 import { CURRENCIES, LOCALES } from "@/lib/regions";
 import { formatDate, formatMoney, region } from "@/lib/format";
+import { When } from "@/components/When";
 
 function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -179,7 +180,7 @@ export async function AdminPanel({ me, reset }: { me: User; reset?: { userId: nu
               {backups.map((b) => (
                 <tr key={b.name}>
                   <td>
-                    <strong className="small">{formatDate(b.created, true)}</strong>
+                    <strong className="small"><When at={b.created} time /></strong>
                     <div className="tiny muted">{b.kind === "auto" ? "Nightly" : b.kind === "before-restore" ? "Saved just before a restore" : "Made by hand"} · {fileSize(b.size)}</div>
                   </td>
                   <td className="text-right">
@@ -213,7 +214,7 @@ export async function AdminPanel({ me, reset }: { me: User; reset?: { userId: nu
             <label>From this server
               <select name="name" defaultValue="">
                 <option value="">Upload a file instead…</option>
-                {backups.map((b) => <option key={b.name} value={b.name}>{formatDate(b.created, true)} ({b.kind === "auto" ? "nightly" : b.kind === "before-restore" ? "before a restore" : "by hand"})</option>)}
+                {backups.map((b) => <option key={b.name} value={b.name}><When at={b.created} time /> ({b.kind === "auto" ? "nightly" : b.kind === "before-restore" ? "before a restore" : "by hand"})</option>)}
               </select>
             </label>
             <label>Or upload a backup (.tar from Wishes, or a wishes.db)<input name="file" type="file" accept=".tar,.db,application/x-tar" /></label>

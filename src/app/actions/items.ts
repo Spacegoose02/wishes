@@ -107,6 +107,10 @@ export async function claimItem(form: FormData) {
   const action = s(form, "action");
   if (action === "claim" && !item.claimed_by && !item.needs_approval) {
     run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ?", user.id, user.name, item.id);
+  } else if (action === "claim" && item.claimed_by && item.claimed_by !== user.id) {
+    // Two people tapped at about the same time: say so instead of quietly flipping back.
+    const msg = `${item.claimed_name ?? "Someone"} just said they'll get ${item.title}, so it's taken. Pick another wish?`;
+    redirect(`${pageFor(form, item, list)}?error=${encodeURIComponent(msg)}#item-${item.id}`);
   } else if (action === "unclaim" && item.claimed_by === user.id) {
     run("UPDATE items SET claimed_by = NULL, claimed_name = NULL, claimed_at = NULL, claim_nudged_at = NULL WHERE id = ?", item.id);
   }

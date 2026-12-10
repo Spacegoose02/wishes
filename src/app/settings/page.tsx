@@ -5,7 +5,6 @@ import type { Profile } from "@/lib/types";
 import { logout } from "../actions/auth";
 import { deleteProfile, resetCalendarLink, revokeApiKey, rollAvatar, saveAccount, saveAlerts, saveProfile, sendTestAlert } from "../actions/account";
 import { listApiTokens } from "@/lib/apitokens";
-import { formatDate } from "@/lib/format";
 import { ApiKeyMaker } from "@/components/settings/ApiKeyMaker";
 import { mailEnabled } from "@/lib/mail";
 import { pushDeviceCount, vapidPublicKey } from "@/lib/push";
@@ -24,6 +23,7 @@ import { AdminPanel } from "@/components/settings/AdminPanel";
 import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { BADGES, parseBadges } from "@/lib/rewards";
+import { When } from "@/components/When";
 
 export const metadata = { title: "Settings" };
 
@@ -316,7 +316,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
               <div key={t.id} className="row gap-8">
                 <div className="grow">
                   <strong>{t.name}</strong>
-                  <div className="tiny muted">Made {formatDate(t.created_at)} · {t.last_used_at ? `last used ${formatDate(t.last_used_at, true)}` : "not used yet"}</div>
+                  <div className="tiny muted">Made <When at={t.created_at} /> · {t.last_used_at ? <>last used <When at={t.last_used_at} time /></> : "not used yet"}</div>
                 </div>
                 <form action={revokeApiKey}>
                   <input type="hidden" name="token_id" value={t.id} />
