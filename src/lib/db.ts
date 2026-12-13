@@ -7,6 +7,23 @@ import { setRegion } from "./format";
 // Single SQLite file under DATA_DIR (mount /data in Docker / Unraid appdata).
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 
+// A "Mark bought" tapped again because the page hadn't caught up yet saved a second purchase.
+// Drop those repeats: same buyer and wish, saved within five minutes of an earlier purchase that
+// already covered the wish, and not touched since (no stage, tracking, hiding spot or thank-you).
+export const DROP_REPEAT_PURCHASES = `
+  DELETE FROM purchases WHERE id IN (
+    SELECT p2.id FROM purchases p2
+    JOIN purchases p1 ON p1.item_id = p2.item_id AND p1.buyer_user_id = p2.buyer_user_id AND p1.id < p2.id
+    JOIN items i ON i.id = p2.item_id
+    WHERE p1.status != 'rejected' AND p2.status != 'rejected'
+      AND p2.created_at - p1.created_at BETWEEN 0 AND 300
+      AND p2.stage = 'bought' AND p2.tracking = '' AND p2.hiding_spot = ''
+      AND NOT EXISTS (SELECT 1 FROM thanks t WHERE t.purchase_id = p2.id)
+      AND (SELECT COALESCE(SUM(p0.quantity), 0) FROM purchases p0
+           WHERE p0.item_id = p2.item_id AND p0.id < p2.id AND p0.status != 'rejected') >= MAX(1, i.quantity)
+  );
+`;
+
 const MIGRATIONS: string[] = [
   // 1: core schema
   `
@@ -515,6 +532,8 @@ const MIGRATIONS: string[] = [
   WHEN NEW.image_url <> OLD.image_url AND NEW.image_url LIKE 'http%'
   BEGIN UPDATE items SET image_cache_tried_at = NULL WHERE id = NEW.id; END;
   `,
+  // 40: purchases saved twice by a second tap on "Mark bought"
+  DROP_REPEAT_PURCHASES,
 ];
 
 function open(): DatabaseSync {

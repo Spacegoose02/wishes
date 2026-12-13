@@ -75,3 +75,70 @@ describe("budgets", () => {
     expect(sh.budgetsFor(me.id, year)).toHaveLength(1);
   });
 });
+
+describe("repeat purchases", () => {
+  const buy = (itemId: number, listId: number, buyerId: number, qty = 1, at?: number) =>
+    Number(t.db.run(
+      "INSERT INTO purchases (item_id, list_id, item_title, buyer_user_id, buyer_name, quantity, created_at) VALUES (?, ?, 'x', ?, 'x', ?, COALESCE(?, unixepoch()))",
+      itemId, listId, buyerId, qty, at ?? null,
+    ).lastInsertRowid);
+
+  it("treats a second Mark bought by the same buyer as a repeat once the wish is covered", () => {
+    const [me, kid, other] = ["rp-me", "rp-kid", "rp-other"].map(t.user);
+    t.family("RP", me, kid, other);
+    const l = t.list(t.profileOf(kid));
+    const one = t.item(l.id, "One");
+    expect(sh.isRepeatPurchase(one, me.id)).toBe(false);
+    buy(one.id, l.id, me.id);
+    expect(sh.isRepeatPurchase(one, me.id)).toBe(true);
+    // Someone else buying it as well isn't a repeat tap.
+    expect(sh.isRepeatPurchase(one, other.id)).toBe(false);
+
+    // Three wanted, one bought so far: buying the rest isn't a repeat.
+    const three = t.item(l.id, "Three");
+    t.db.run("UPDATE items SET quantity = 3 WHERE id = ?", three.id);
+    buy(three.id, l.id, me.id, 1);
+    expect(sh.isRepeatPurchase({ id: three.id, quantity: 3 }, me.id)).toBe(false);
+    buy(three.id, l.id, me.id, 2);
+    expect(sh.isRepeatPurchase({ id: three.id, quantity: 3 }, me.id)).toBe(true);
+
+    // A rejected purchase doesn't count.
+    const rej = t.item(l.id, "Rejected");
+    t.db.run("UPDATE purchases SET status = 'rejected' WHERE id = ?", buy(rej.id, l.id, me.id));
+    expect(sh.isRepeatPurchase(rej, me.id)).toBe(false);
+  });
+
+  it("cleans up purchases already saved twice, leaving real ones alone", async () => {
+    const { DROP_REPEAT_PURCHASES } = await import("@/lib/db");
+    const [me, kid, other] = ["dr-me", "dr-kid", "dr-other"].map(t.user);
+    t.family("DR", me, kid, other);
+    const l = t.list(t.profileOf(kid));
+    const now = Math.floor(Date.now() / 1000);
+    const count = (itemId: number) => t.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM purchases WHERE item_id = ?", itemId)!.n;
+
+    const doubled = t.item(l.id, "Doubled");
+    buy(doubled.id, l.id, me.id, 1, now);
+    buy(doubled.id, l.id, me.id, 1, now + 4);
+    buy(doubled.id, l.id, me.id, 1, now + 9);
+    const days = t.item(l.id, "Bought again days later");
+    buy(days.id, l.id, me.id, 1, now - 86400 * 3);
+    buy(days.id, l.id, me.id, 1, now);
+    const two = t.item(l.id, "Two buyers");
+    buy(two.id, l.id, me.id, 1, now);
+    buy(two.id, l.id, other.id, 1, now + 2);
+    const partial = t.item(l.id, "Three wanted");
+    t.db.run("UPDATE items SET quantity = 3 WHERE id = ?", partial.id);
+    buy(partial.id, l.id, me.id, 1, now);
+    buy(partial.id, l.id, me.id, 2, now + 5);
+    const wrapped = t.item(l.id, "Second one already wrapped");
+    buy(wrapped.id, l.id, me.id, 1, now);
+    t.db.run("UPDATE purchases SET stage = 'wrapped' WHERE id = ?", buy(wrapped.id, l.id, me.id, 1, now + 3));
+
+    t.db.run(DROP_REPEAT_PURCHASES);
+    expect(count(doubled.id)).toBe(1);
+    expect(count(days.id)).toBe(2);
+    expect(count(two.id)).toBe(2);
+    expect(count(partial.id)).toBe(2);
+    expect(count(wrapped.id)).toBe(2);
+  });
+});

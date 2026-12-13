@@ -8,13 +8,13 @@ import { notify } from "@/lib/notify";
 import { pledgers, setPledge } from "@/lib/pledges";
 import { revealOpen, sendThanks } from "@/lib/reveal";
 import { award } from "@/lib/rewards";
-import { setBudget } from "@/lib/shopping";
+import { isRepeatPurchase, setBudget } from "@/lib/shopping";
 import { canSeeTracking, cleanTracking, detectCarrier } from "@/lib/tracking";
 import { requireUser } from "@/lib/auth";
 import type { Item } from "@/lib/types";
 import { sharedListIds } from "@/lib/sharedwishes";
 import { cleanHidingSpot, validStage } from "@/lib/giftstage";
-import { noSpoil, s, n, ownList, viewList, recomputePurchased, pageFor, isForThem, backTo, withMsg } from "./_shared";
+import { noSpoil, s, n, ownList, viewList, recomputePurchased, pageFor, isForThem, backTo, backWithMsg } from "./_shared";
 
 export async function recordPurchase(form: FormData) {
   const item = get<Item>("SELECT * FROM items WHERE id = ?", n(form, "item_id"));
@@ -26,6 +26,8 @@ export async function recordPurchase(form: FormData) {
   const manager = isManager(user.id, list);
   const pending = !!list.review_purchases && !manager && !self;
   const qty = Math.min(99, Math.max(1, n(form, "quantity") || 1));
+  const dest = self ? pageFor(form, item, list) : backTo(form, pageFor(form, item, list));
+  if (isRepeatPurchase(item, user.id)) backWithMsg(dest, "ok", self ? "Already marked as got it" : "Already marked bought", `#item-${item.id}`);
   run(
     "INSERT INTO purchases (item_id, list_id, item_title, buyer_user_id, buyer_name, quantity, price_cents, store, note, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     item.id, list.id, item.title, user.id, user.name, qty, parseMoney(form.get("price")) ?? item.price_cents, s(form, "store") || item.store,
@@ -40,7 +42,7 @@ export async function recordPurchase(form: FormData) {
     }
   }
   const msg = pending ? "Marked bought. A list manager will review it." : self ? "Marked as got it" : "Marked bought";
-  redirect(withMsg(self ? pageFor(form, item, list) : backTo(form, pageFor(form, item, list)), "ok", msg, `#item-${item.id}`));
+  backWithMsg(dest, "ok", msg, `#item-${item.id}`);
 }
 
 export async function reviewPurchase(form: FormData) {
@@ -103,7 +105,7 @@ export async function saveBudget(form: FormData) {
   const user = await requireUser();
   const ok = setBudget(user.id, n(form, "profile_id"), s(form, "occasion"), new Date().getFullYear(), parseMoney(form.get("amount")));
   const back = backTo(form, "/purchases");
-  redirect(withMsg(back, ok ? "ok" : "error", ok ? "Budget saved" : "Pick someone from your families", back === "/purchases" ? "#budgets" : ""));
+  backWithMsg(back, ok ? "ok" : "error", ok ? "Budget saved" : "Pick someone from your families", back === "/purchases" ? "#budgets" : "");
 }
 
 // Tracking number and expected arrival, set by the buyer or a list manager.
@@ -128,5 +130,5 @@ export async function saveGiftStage(form: FormData) {
   const spot = form.has("hiding_spot") ? cleanHidingSpot(s(form, "hiding_spot")) : p.hiding_spot;
   run("UPDATE purchases SET stage = ?, hiding_spot = ? WHERE id = ?", stage, stage === "given" ? "" : spot, p.id);
   const back = backTo(form, "/purchases");
-  redirect(withMsg(back, "ok", stage === "given" ? "Given! 🎉" : "Saved", back === "/purchases" ? "#closet" : ""));
+  backWithMsg(back, "ok", stage === "given" ? "Given! 🎉" : "Saved", back === "/purchases" ? "#closet" : "");
 }

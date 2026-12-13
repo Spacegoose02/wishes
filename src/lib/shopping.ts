@@ -1,7 +1,7 @@
 import "server-only";
-import { all, run } from "./db";
+import { all, get, run } from "./db";
 import { familyProfiles, getList, listAccess, myProfiles } from "./access";
-import type { User } from "./types";
+import type { Item, User } from "./types";
 
 // A giver's side of things: what they've promised to get, and what they've spent on whom.
 
@@ -21,6 +21,17 @@ export type ToBuy = {
   image_url: string;
   store: string;
 };
+
+// A second "Mark bought" for a wish this buyer already bought in full: a repeat tap on a page that
+// hadn't caught up yet, not a second gift. Someone else buying it too still counts.
+export function isRepeatPurchase(item: Pick<Item, "id" | "quantity">, userId: number): boolean {
+  const r = get<{ mine: number; total: number }>(
+    `SELECT COALESCE(SUM(CASE WHEN buyer_user_id = ? THEN 1 ELSE 0 END), 0) AS mine, COALESCE(SUM(quantity), 0) AS total
+     FROM purchases WHERE item_id = ? AND status != 'rejected'`,
+    userId, item.id,
+  )!;
+  return r.mine > 0 && r.total >= Math.max(1, item.quantity);
+}
 
 // Claimed but not yet bought, soonest event first (no date last).
 export function toBuy(user: User): ToBuy[] {

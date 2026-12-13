@@ -1,6 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { get, run } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getList, isManager, isRecipient, listAccess, familyPeople, type ListWithOwner } from "@/lib/access";
@@ -15,7 +16,7 @@ import { parseScreenshotReply, SCREENSHOT_PROMPT, SCREENSHOT_SCHEMA, type Screen
 import { validKind } from "@/lib/kinds";
 import type { Item, User } from "@/lib/types";
 import { isSharedInto, setShares, sharedWithUser } from "@/lib/sharedwishes";
-import { safeBack } from "@/lib/back";
+import { safeBack, withMsg } from "@/lib/back";
 export { insertItem } from "@/lib/wishes";
 import { isValidAvatar, AVATARS } from "@/components/Avatar";
 import { parseCollection } from "@/components/AvatarPicker";
@@ -58,6 +59,14 @@ export function pageFor(form: FormData, item: Pick<Item, "id">, list: Pick<ListW
 }
 
 export { withMsg } from "@/lib/back";
+
+// Go back to a page with a message. The page is refreshed first: two quick taps (say "Mark bought"
+// on two wishes) redirect to addresses that differ only after the #, which the browser treats as
+// the same page, so without this the second change saves but never shows and gets tapped again.
+export function backWithMsg(path: string, key: "ok" | "error", msg: string, hash = ""): never {
+  revalidatePath(path.split("?")[0]);
+  redirect(withMsg(path, key, msg, hash));
+}
 export function backTo(form: FormData, fallback: string): string {
   return safeBack(s(form, "back")) ?? fallback;
 }
