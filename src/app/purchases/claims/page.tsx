@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { daysUntil, formatMoney } from "@/lib/format";
-import { myClaims, type ClaimRow } from "@/lib/shopviews";
+import { claimShares, myClaims, type ClaimRow } from "@/lib/shopviews";
+import { shareWord, type Share } from "@/lib/split";
 import { STAGES } from "@/lib/giftstage";
 import { claimItem } from "../../actions/items";
 import { recordPurchase, saveGiftStage } from "../../actions/purchases";
@@ -37,8 +38,9 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
   const back = `/purchases/claims${show ? `?show=${show}` : ""}`;
   const rows = myClaims(user);
   const shown = show ? rows.filter((r) => r.status === show) : rows;
-  const byPerson = new Map<number, ClaimRow[]>();
-  for (const r of shown) byPerson.set(r.for_profile_id, [...(byPerson.get(r.for_profile_id) ?? []), r]);
+  // A shared wish shows under each kid it's for, with their share of the cost.
+  const byPerson = new Map<number, (ClaimRow & { share: Share })[]>();
+  for (const r of shown) for (const share of claimShares(r)) byPerson.set(share.profile_id, [...(byPerson.get(share.profile_id) ?? []), { ...r, share }]);
   const count = (id: string) => (id ? rows.filter((r) => r.status === id).length : rows.length);
   const toBuyCents = rows.filter((r) => r.status === "tobuy").reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
   return (
@@ -61,12 +63,12 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
         <div className="card empty mt-12"><div className="big" aria-hidden="true">🎀</div>{rows.length ? "Nothing here right now." : <>No claims yet. Open a <Link href="/shared">family list</Link> and tap &quot;I&apos;ll get it&quot;.</>}</div>
       )}
       {[...byPerson.values()].map((list) => {
-        const who = list[0];
-        const cents = list.reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
+        const who = list[0].share;
+        const cents = list.reduce((s, r) => s + r.share.cents, 0);
         return (
-          <section key={who.for_profile_id} className="section">
+          <section key={who.profile_id} className="section">
             <div className="section-head">
-              <h2 className="m0 row gap-8"><Avatar id={who.for_avatar} size={28} /> {who.for_name}</h2>
+              <h2 className="m0 row gap-8"><Avatar id={who.avatar} size={28} /> {who.name}</h2>
               <span className="muted small">{list.length} {list.length === 1 ? "gift" : "gifts"}{cents ? ` · ${formatMoney(cents)}` : ""}</span>
             </div>
             <div className="card">
@@ -74,8 +76,9 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
                 const days = daysUntil(r.event_date);
                 const st = STATUS[r.status];
                 const next = nextStage(r.status);
+                const others = r.share.of > 1 ? claimShares(r).filter((x) => x.profile_id !== who.profile_id).map((x) => x.name) : [];
                 return (
-                  <div key={r.key} className="notice items-center">
+                  <div key={`${r.key}-${who.profile_id}`} className="notice items-center">
                     <div className="shop-thumb small-thumb">{r.image_url ? <img src={r.image_url} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <span aria-hidden="true">🎁</span>}</div>
                     <div className="grow min-0">
                       <div className="msg">
@@ -84,13 +87,21 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
                       </div>
                       <div className="tiny muted">
                         <span className={`pill${r.status === "tobuy" ? " accent" : r.status === "given" ? " good" : ""}`}>{st.icon} {st.label}</span>{" "}
+                        {others.length > 0 && <span className="pill shared" title="One gift for all of them, so the cost is split evenly in each person's total.">👫 Shared with {others.join(" & ")}</span>}{" "}
                         {r.pending && "waiting for review · "}
                         {r.item_id ? <Link href={`/lists/${r.list_id}#item-${r.item_id}`}>{r.list_emoji} {r.list_title}</Link> : <>{r.list_emoji} {r.list_title}</>}
                         {r.store ? ` · ${r.store}` : ""}
                         {days !== undefined && r.status !== "given" && (days >= 0 ? ` · ${days === 0 ? "today!" : `${days} days to go`}` : " · event passed")}
                       </div>
                     </div>
-                    <strong className="no-break">{r.price_cents ? formatMoney(r.price_cents * r.quantity) : ""}</strong>
+                    {r.share.of > 1 && r.price_cents ? (
+                      <div className="no-break text-right">
+                        <strong>{formatMoney(r.share.cents)}</strong>
+                        <div className="tiny muted">{shareWord(r.share.of)} of {formatMoney(r.price_cents * r.quantity)}</div>
+                      </div>
+                    ) : (
+                      <strong className="no-break">{r.price_cents ? formatMoney(r.price_cents * r.quantity) : ""}</strong>
+                    )}
                     <div className="shop-actions">
                       {r.status === "tobuy" && r.item_id ? (
                         <>
