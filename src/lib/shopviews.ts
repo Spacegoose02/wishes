@@ -1,8 +1,9 @@
 import "server-only";
 import { all } from "./db";
 import { getList, isRecipient, listAccess, myLists, sharedWithMe, type ListWithOwner } from "./access";
-import { isForUser, sharedInto, sharePeople, type SharePerson } from "./sharedwishes";
-import { budgetsFor, spendByPerson, toBuy, type ToBuy } from "./shopping";
+import { isForUser, sharedInto, sharePeople, sharersOf, type SharePerson } from "./sharedwishes";
+import { budgetsFor, spendByPerson, toBuy, toBuyShares, type ToBuy } from "./shopping";
+import { shareFor, splitAmong, type Share, type Sharer } from "./split";
 import { compareRank } from "./wishes";
 import { storeFromHost } from "./scrape/stores";
 import type { Item, User } from "./types";
@@ -162,7 +163,15 @@ export type ClaimRow = {
   for_avatar: string;
   status: "tobuy" | "bought" | "arrived" | "wrapped" | "given";
   pending: boolean;
+  // A shared wish: the kids it's for, its own list's person first.
+  people?: Sharer[];
 };
+
+// Which people a claim shows under, and each one's share of its cost.
+export function claimShares(r: ClaimRow): Share[] {
+  const home: Sharer = { profile_id: r.for_profile_id, name: r.for_name, avatar: r.for_avatar, list_id: r.list_id, occasion: "" };
+  return splitAmong((r.price_cents ?? 0) * r.quantity, home, r.people).filter((s) => !s.self);
+}
 
 // My claims: everything the user has said they'll get, still to buy or already bought,
 // with where each bought gift is at. Things they got for themselves are left out, and given
@@ -187,6 +196,7 @@ export function myClaims(user: User, now = new Date()): ClaimRow[] {
     for_avatar: r.for_avatar,
     status: "tobuy",
     pending: false,
+    people: r.people,
   }));
   const yearStart = Math.floor(Date.UTC(now.getFullYear(), 0, 1) / 1000);
   const bought = all<Omit<ClaimRow, "key" | "pending"> & { pstatus: string }>(
@@ -201,7 +211,8 @@ export function myClaims(user: User, now = new Date()): ClaimRow[] {
      ORDER BY l.event_date IS NULL, l.event_date, p.name, pu.created_at`,
     user.id, user.id, yearStart,
   ).map(({ pstatus, ...r }) => ({ ...r, key: `p${r.purchase_id}`, pending: pstatus === "pending" }));
-  return [...todo, ...bought];
+  const shares = sharersOf(bought.flatMap((r) => (r.item_id ? [r.item_id] : [])), user.id);
+  return [...todo, ...bought.map((r) => (r.item_id && shares.has(r.item_id) ? { ...r, people: shares.get(r.item_id) } : r))];
 }
 
 export type PlanRow = {
@@ -214,7 +225,8 @@ export type PlanRow = {
   left_cents: number | null;
   over: boolean;
   gifts: number;
-  planned: ToBuy[];
+  // Claimed gifts for this person, with their share of each (all of it unless it's a shared wish).
+  planned: (ToBuy & { share: Share })[];
 };
 
 // Gift planner: one row per person, with their budget for the year (the all-occasions budget,
@@ -223,21 +235,22 @@ export type PlanRow = {
 export function giftPlan(user: User, year: number, people: { id: number; name: string; avatar: string }[]): PlanRow[] {
   const budgets = budgetsFor(user.id, year);
   const spend = spendByPerson(user.id, year);
-  const todo = toBuy(user);
-  const ids = new Set([...people.map((p) => p.id), ...spend.map((s) => s.profile_id), ...todo.map((t) => t.for_profile_id)]);
+  // A shared wish counts an even share against each kid it's for.
+  const todo = toBuy(user).flatMap((t) => toBuyShares(t).map((share) => ({ ...t, share })));
+  const ids = new Set([...people.map((p) => p.id), ...spend.map((s) => s.profile_id), ...todo.map((t) => t.share.profile_id)]);
   const who = new Map<number, { name: string; avatar: string }>();
   for (const p of people) who.set(p.id, p);
   for (const s of spend) who.set(s.profile_id, { name: s.name, avatar: s.avatar });
-  for (const t of todo) if (!who.has(t.for_profile_id)) who.set(t.for_profile_id, { name: t.for_name, avatar: t.for_avatar });
+  for (const t of todo) if (!who.has(t.share.profile_id)) who.set(t.share.profile_id, { name: t.share.name, avatar: t.share.avatar });
   return [...ids]
     .map((id) => {
       const mine = budgets.filter((b) => b.profile_id === id);
       const all = mine.find((b) => !b.occasion);
       const budget = all ? all.amount_cents : mine.length ? mine.reduce((s, b) => s + b.amount_cents, 0) : null;
       const s = spend.find((x) => x.profile_id === id);
-      const planned = todo.filter((t) => t.for_profile_id === id);
+      const planned = todo.filter((t) => t.share.profile_id === id);
       const spent = s?.spent_cents ?? 0;
-      const plannedCents = planned.reduce((sum, t) => sum + (t.price_cents ?? 0) * t.quantity, 0);
+      const plannedCents = planned.reduce((sum, t) => sum + t.share.cents, 0);
       const left = budget === null ? null : budget - spent - plannedCents;
       return {
         profile_id: id,
@@ -295,28 +308,32 @@ export type SideStats = {
   sharedCount: number;
 };
 
-export function sideStats(items: ShopItem[], userId: number, myBoughtCents: number): SideStats {
+// One side of the comparison is one person: a shared wish only counts their share of it.
+export function sideStats(items: ShopItem[], userId: number, myBoughtCents: number, profileId: number): SideStats {
   const covered = items.filter((i) => i.state !== "open");
   const mine = items.filter((i) => i.state === "mine");
+  const cents = (i: ShopItem) => shareFor(lineCents(i), profileId, i.people);
   return {
     wishes: items.length,
     open: items.length - covered.length,
     covered: covered.length,
-    coveredCents: covered.reduce((s, i) => s + lineCents(i), 0),
+    coveredCents: covered.reduce((s, i) => s + cents(i), 0),
     mineCount: mine.length + items.filter((i) => i.state === "bought" && i.claimed_by === userId).length,
-    mineCents: mine.reduce((s, i) => s + lineCents(i), 0) + myBoughtCents,
+    mineCents: mine.reduce((s, i) => s + cents(i), 0) + myBoughtCents,
     sharedCount: items.filter((i) => i.people).length,
   };
 }
 
-// What this user has actually paid toward the wishes shown for one person.
-export function myBoughtCents(userId: number, items: Pick<Item, "id">[]): number {
+// What this user has actually paid toward the wishes shown for one person, counting only
+// that person's share of a shared wish.
+export function myBoughtCents(userId: number, items: Pick<ShopItem, "id" | "people">[], profileId: number): number {
   if (!items.length) return 0;
-  return all<{ c: number }>(
-    `SELECT COALESCE(SUM(COALESCE(price_cents, 0) * quantity), 0) AS c FROM purchases
-     WHERE buyer_user_id = ? AND status != 'rejected' AND item_id IN (${items.map(() => "?").join(",")})`,
+  const people = new Map(items.map((i) => [i.id, i.people]));
+  return all<{ item_id: number; c: number }>(
+    `SELECT item_id, COALESCE(SUM(COALESCE(price_cents, 0) * quantity), 0) AS c FROM purchases
+     WHERE buyer_user_id = ? AND status != 'rejected' AND item_id IN (${items.map(() => "?").join(",")}) GROUP BY item_id`,
     userId, ...items.map((i) => i.id),
-  )[0].c;
+  ).reduce((sum, r) => sum + shareFor(r.c, profileId, people.get(r.item_id)), 0);
 }
 
 export function shoppableList(user: User, id: number): ListWithOwner | undefined {

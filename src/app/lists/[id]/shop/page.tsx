@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getUser, requireUser } from "@/lib/auth";
 import { getList, isRecipient, listAccess } from "@/lib/access";
 import { daysUntil, formatMoney } from "@/lib/format";
-import { budgetLeft, toBuy } from "@/lib/shopping";
+import { budgetLeft, claimedFor, toBuy } from "@/lib/shopping";
 import { byBudget, byPriority, byStore, canShop, PRICE_BANDS, shopItems, shoppingOrder, type BandId, type ShopItem } from "@/lib/shopviews";
 import { claimItem } from "../../../actions/items";
 import { Avatar } from "@/components/Avatar";
@@ -112,7 +112,8 @@ export default async function ShopListPage({ params, searchParams }: { params: P
     ));
   } else if (view === "budget") {
     // What's left once the gifts already claimed for this person (on any list) are bought too.
-    const claimed = budget ? toBuy(user).filter((t) => t.for_profile_id === list.profile_id).reduce((t, r) => t + (r.price_cents ?? 0) * r.quantity, 0) : 0;
+    // A shared wish only counts this person's share.
+    const claimed = budget ? claimedFor(toBuy(user), list.profile_id) : 0;
     const left = budget ? budget.amount_cents - budget.spent_cents - claimed : 0;
     const used = budget ? Math.min(100, Math.round(((budget.amount_cents - Math.max(0, left)) / Math.max(1, budget.amount_cents)) * 100)) : 0;
     const fits = (it: ShopItem) => budget && it.price_cents ? it.price_cents * it.quantity <= left : false;
