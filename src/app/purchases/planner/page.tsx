@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
 import { budgetPeople, budgetsFor } from "@/lib/shopping";
 import { giftPlan } from "@/lib/shopviews";
+import { shareWord } from "@/lib/split";
 import { saveBudget } from "../../actions/purchases";
 import { Avatar } from "@/components/Avatar";
 import { Flash, type SP } from "@/components/Flash";
@@ -43,7 +44,7 @@ export default async function GiftPlannerPage({ searchParams }: { searchParams: 
           <div className="stat"><span className="tiny muted">Budgets</span><strong className={totalLeft < 0 ? "text-bad" : ""}>{totalLeft < 0 ? `${formatMoney(-totalLeft)} over` : `${formatMoney(totalLeft)} left`}</strong><span className="tiny muted">of {formatMoney(totalBudget)}</span></div>
         )}
       </div>
-      <p className="tiny muted">&quot;Left&quot; counts what you&apos;ve claimed as already spent, so you can see where you&apos;ll land. Only you see this.</p>
+      <p className="tiny muted">&quot;Left&quot; counts what you&apos;ve claimed as already spent, so you can see where you&apos;ll land. A shared wish is split evenly between the kids it&apos;s for. Only you see this.</p>
 
       <section className="section">
         {plan.length === 0 && <div className="card empty"><div className="big" aria-hidden="true">🧮</div>Join a family to plan gifts for them.</div>}
@@ -76,7 +77,10 @@ export default async function GiftPlannerPage({ searchParams }: { searchParams: 
                     <ul className="small m0 mt-4">
                       {r.planned.map((t) => (
                         <li key={t.id}>
-                          <Link href={`/lists/${t.list_id}#item-${t.id}`}>{t.title}</Link>{t.price_cents ? ` · ${formatMoney(t.price_cents * t.quantity)}` : ""}
+                          <Link href={`/lists/${t.list_id}#item-${t.id}`}>{t.title}</Link>
+                          {t.share.of > 1
+                            ? <>{t.price_cents ? ` · ${formatMoney(t.share.cents)} (${shareWord(t.share.of)} of ${formatMoney(t.price_cents * t.quantity)})` : ""} <span className="pill shared tiny">👫 Shared with {t.people!.filter((p) => p.profile_id !== r.profile_id && !p.self).map((p) => p.name).join(" & ")}</span></>
+                            : t.price_cents ? ` · ${formatMoney(t.price_cents * t.quantity)}` : ""}
                         </li>
                       ))}
                     </ul>

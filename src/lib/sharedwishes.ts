@@ -1,6 +1,7 @@
 import "server-only";
 import { all, get, run, tx } from "./db";
 import { getList, isManager, myLists, type ListWithOwner } from "./access";
+import { dedupeSharers, type Sharer } from "./split";
 import type { Item } from "./types";
 
 // Shared wishes: something the kids will share (a trampoline, a game console) lives on one
@@ -15,10 +16,11 @@ export type SharePerson = {
   profile_avatar: string;
   profile_is_primary: number;
   owner_user_id: number;
+  list_occasion: string;
 };
 
 const PERSON = `l.id AS list_id, p.id AS profile_id, p.name AS profile_name, p.avatar AS profile_avatar,
-  p.is_primary AS profile_is_primary, p.user_id AS owner_user_id`;
+  p.is_primary AS profile_is_primary, p.user_id AS owner_user_id, l.occasion AS list_occasion`;
 
 // Lists a wish on `list` can be shared into: other people's lists the user manages
 // (usually the siblings'), never the user's own grown-up list.
@@ -88,6 +90,23 @@ export function sharePeople(itemIds: number[]): Map<number, SharePerson[]> {
     map.set(item_id, [...(map.get(item_id) ?? []), person]);
   }
   return map;
+}
+
+// For each shared wish among `itemIds`: the kids its cost is split between, each once, its own
+// list's person first. `userId` marks the giver's own grown-up profile so it isn't counted.
+export function sharersOf(itemIds: number[], userId?: number): Map<number, Sharer[]> {
+  const out = new Map<number, Sharer[]>();
+  for (const [id, people] of sharePeople([...new Set(itemIds)])) {
+    out.set(id, dedupeSharers(people).map((p) => ({
+      profile_id: p.profile_id,
+      name: p.profile_name,
+      avatar: p.profile_avatar,
+      list_id: p.list_id,
+      occasion: p.list_occasion,
+      self: !!p.profile_is_primary && p.owner_user_id === userId,
+    })));
+  }
+  return out;
 }
 
 // The wish is (also) for this user themselves, so claims and purchases stay a secret from them.

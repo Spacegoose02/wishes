@@ -60,7 +60,7 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
                   <div className="msg">
                     {r.quantity > 1 ? `${r.quantity} × ` : ""}
                     {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer nofollow">{r.title}</a> : r.title}{" "}
-                    <span className="muted">for {r.for_name}</span>
+                    <span className="muted">for {r.people ? r.people.filter((p) => !p.self).map((p) => p.name).join(" & ") : r.for_name}</span>
                   </div>
                   <div className="tiny muted">
                     <Link href={`/lists/${r.list_id}#item-${r.id}`}>{r.list_emoji} {r.list_title}</Link>

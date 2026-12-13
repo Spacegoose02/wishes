@@ -1,6 +1,8 @@
 import "server-only";
 import { all, run } from "./db";
 import { familyProfiles, getList, listAccess, myProfiles } from "./access";
+import { sharersOf } from "./sharedwishes";
+import { splitAmong, type Share, type Sharer } from "./split";
 import type { User } from "./types";
 
 // A giver's side of things: what they've promised to get, and what they've spent on whom.
@@ -20,13 +22,17 @@ export type ToBuy = {
   for_profile_id: number;
   image_url: string;
   store: string;
+  list_occasion: string;
+  // A shared wish: the kids it's for (its own list's person first). Its cost is split between them.
+  people?: Sharer[];
 };
 
 // Claimed but not yet bought, soonest event first (no date last).
 export function toBuy(user: User): ToBuy[] {
-  return all<ToBuy>(
+  const rows = all<ToBuy>(
     `SELECT i.id, i.list_id, i.title, i.url, i.price_cents, i.quantity, l.title AS list_title, l.emoji AS list_emoji,
-            l.event_date, p.name AS for_name, p.avatar AS for_avatar, p.id AS for_profile_id, i.image_url, i.store
+            l.event_date, p.name AS for_name, p.avatar AS for_avatar, p.id AS for_profile_id, i.image_url, i.store,
+            l.occasion AS list_occasion
      FROM items i JOIN lists l ON l.id = i.list_id JOIN profiles p ON p.id = l.profile_id
      WHERE i.claimed_by = ? AND i.purchased = 0 AND i.needs_approval = 0 AND i.archived_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM purchases pu WHERE pu.item_id = i.id AND pu.buyer_user_id = ? AND pu.status != 'rejected')
@@ -37,22 +43,54 @@ export function toBuy(user: User): ToBuy[] {
     const l = getList(r.list_id);
     return !!l && listAccess(user, l) !== "none";
   });
+  const shares = sharersOf(rows.map((r) => r.id), user.id);
+  return rows.map((r) => (shares.has(r.id) ? { ...r, people: shares.get(r.id) } : r));
 }
+
+// Each person's share of a claimed gift: all of it, or an even split for a shared wish.
+export function toBuyShares(r: ToBuy): Share[] {
+  const home: Sharer = { profile_id: r.for_profile_id, name: r.for_name, avatar: r.for_avatar, list_id: r.list_id, occasion: r.list_occasion };
+  return splitAmong((r.price_cents ?? 0) * r.quantity, home, r.people).filter((s) => !s.self);
+}
+
+// What's claimed but not bought yet for one person, with shared wishes split.
+export function claimedFor(todo: ToBuy[], profileId: number): number {
+  return todo.reduce((sum, r) => sum + (toBuyShares(r).find((s) => s.profile_id === profileId)?.cents ?? 0), 0);
+}
+
+const yearRange = (year: number) => [Math.floor(Date.UTC(year, 0, 1) / 1000), Math.floor(Date.UTC(year + 1, 0, 1) / 1000)];
 
 export type Spend = { profile_id: number; name: string; avatar: string; spent_cents: number; gifts: number };
 
-// What the user has spent per person, optionally only in one calendar year.
-export function spendByPerson(userId: number, year?: number): Spend[] {
-  const range = year ? [Math.floor(Date.UTC(year, 0, 1) / 1000), Math.floor(Date.UTC(year + 1, 0, 1) / 1000)] : [0, 2 ** 40];
-  return all<Spend>(
-    `SELECT p.id AS profile_id, p.name, p.avatar,
-            COALESCE(SUM(COALESCE(pu.price_cents, 0) * pu.quantity), 0) AS spent_cents, COUNT(*) AS gifts
+// Every purchase the user made in a time range, as one share per person it was for: a shared
+// wish's cost is split evenly between the kids. Gifts for the user themselves are left out.
+function purchaseShares(userId: number, from: number, to: number): (Share & { purchase_id: number })[] {
+  const rows = all<{ purchase_id: number; item_id: number | null; list_id: number; profile_id: number; name: string; avatar: string; occasion: string; cents: number }>(
+    `SELECT pu.id AS purchase_id, pu.item_id, pu.list_id, p.id AS profile_id, p.name, p.avatar, l.occasion,
+            COALESCE(pu.price_cents, 0) * pu.quantity AS cents
      FROM purchases pu JOIN lists l ON l.id = pu.list_id JOIN profiles p ON p.id = l.profile_id
      WHERE pu.buyer_user_id = ? AND pu.status != 'rejected' AND NOT (p.is_primary = 1 AND p.user_id = ?)
        AND pu.created_at >= ? AND pu.created_at < ?
-     GROUP BY p.id ORDER BY spent_cents DESC, p.name`,
-    userId, userId, range[0], range[1],
+     ORDER BY pu.id`,
+    userId, userId, from, to,
   );
+  const shares = sharersOf(rows.flatMap((r) => (r.item_id ? [r.item_id] : [])), userId);
+  return rows.flatMap(({ purchase_id, item_id, cents, ...home }) =>
+    splitAmong(cents, home, item_id ? shares.get(item_id) : undefined).filter((s) => !s.self).map((s) => ({ ...s, purchase_id })),
+  );
+}
+
+// What the user has spent per person, optionally only in one calendar year.
+export function spendByPerson(userId: number, year?: number): Spend[] {
+  const [from, to] = year ? yearRange(year) : [0, 2 ** 40];
+  const by = new Map<number, Spend>();
+  for (const s of purchaseShares(userId, from, to)) {
+    const cur = by.get(s.profile_id) ?? { profile_id: s.profile_id, name: s.name, avatar: s.avatar, spent_cents: 0, gifts: 0 };
+    cur.spent_cents += s.cents;
+    cur.gifts += 1;
+    by.set(s.profile_id, cur);
+  }
+  return [...by.values()].sort((a, b) => b.spent_cents - a.spent_cents || a.name.localeCompare(b.name));
 }
 
 export type Budget = {
@@ -68,27 +106,29 @@ export type Budget = {
   over: boolean;
 };
 
-const yearRange = (year: number) => [Math.floor(Date.UTC(year, 0, 1) / 1000), Math.floor(Date.UTC(year + 1, 0, 1) / 1000)];
-
 // Spent vs left for each budget the user set this year. An occasion budget only counts
 // purchases on lists with that occasion; a blank one counts everything for that person.
+// A shared wish counts its share against each kid, on that kid's own list's occasion.
 export function budgetsFor(userId: number, year: number): Budget[] {
   const [from, to] = yearRange(year);
-  return all<Omit<Budget, "left_cents" | "pct" | "over">>(
-    `SELECT b.id, b.profile_id, p.name, p.avatar, b.occasion, b.amount_cents,
-       (SELECT COALESCE(SUM(COALESCE(pu.price_cents, 0) * pu.quantity), 0) FROM purchases pu JOIN lists l ON l.id = pu.list_id
-        WHERE pu.buyer_user_id = b.user_id AND l.profile_id = b.profile_id AND pu.status != 'rejected'
-          AND pu.created_at >= ? AND pu.created_at < ?
-          AND (b.occasion = '' OR lower(l.occasion) = lower(b.occasion))) AS spent_cents
+  const shares = purchaseShares(userId, from, to);
+  return all<Omit<Budget, "spent_cents" | "left_cents" | "pct" | "over">>(
+    `SELECT b.id, b.profile_id, p.name, p.avatar, b.occasion, b.amount_cents
      FROM budgets b JOIN profiles p ON p.id = b.profile_id
      WHERE b.user_id = ? AND b.year = ? ORDER BY p.name, b.occasion`,
-    from, to, userId, year,
-  ).map((b) => ({
-    ...b,
-    left_cents: Math.max(0, b.amount_cents - b.spent_cents),
-    pct: b.amount_cents ? Math.min(100, Math.round((b.spent_cents / b.amount_cents) * 100)) : 0,
-    over: b.spent_cents > b.amount_cents,
-  }));
+    userId, year,
+  ).map((b) => {
+    const spent = shares
+      .filter((s) => s.profile_id === b.profile_id && (!b.occasion || s.occasion.toLowerCase() === b.occasion.toLowerCase()))
+      .reduce((sum, s) => sum + s.cents, 0);
+    return {
+      ...b,
+      spent_cents: spent,
+      left_cents: Math.max(0, b.amount_cents - spent),
+      pct: b.amount_cents ? Math.min(100, Math.round((spent / b.amount_cents) * 100)) : 0,
+      over: spent > b.amount_cents,
+    };
+  });
 }
 
 // People a user can set a budget for: their own profiles and their families' profiles.

@@ -22,7 +22,7 @@ export default async function CompareSiblingsPage({ searchParams }: { searchPara
   const back = a && b ? `/purchases/compare?a=${a.id}&b=${b.id}` : "/purchases/compare";
   const sides = a && b && a.id !== b.id ? [a, b].map((l) => {
     const items = shoppingOrder(shopItems(user, l));
-    return { list: l, items, stats: sideStats(items, user.id, myBoughtCents(user.id, items)) };
+    return { list: l, items, stats: sideStats(items, user.id, myBoughtCents(user.id, items, l.profile_id), l.profile_id) };
   }) : [];
   const bothIds = sides.length === 2 ? new Set(sides[0].items.filter((i) => sides[1].items.some((j) => j.id === i.id)).map((i) => i.id)) : new Set<number>();
   const [x, y] = sides;
