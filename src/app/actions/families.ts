@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { all, get, run, tx } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { notify } from "@/lib/notify";
-import { s, n, inviteCode, familyAdmin } from "./_shared";
+import { s, n, inviteCode, familyAdmin, codeGuessBlocked, codeMissed } from "./_shared";
 
 export async function createFamily(form: FormData) {
   const user = await requireUser();
@@ -18,8 +18,12 @@ export async function createFamily(form: FormData) {
 
 export async function joinFamily(form: FormData) {
   const user = await requireUser();
+  if (codeGuessBlocked(user.id)) redirect("/families?error=" + encodeURIComponent("Too many wrong codes. Try again in an hour."));
   const fam = get<{ id: number; name: string }>("SELECT id, name FROM families WHERE invite_code = ?", s(form, "code").toUpperCase());
-  if (!fam) redirect("/families?error=No+family+has+that+code");
+  if (!fam) {
+    codeMissed(user.id);
+    redirect("/families?error=No+family+has+that+code");
+  }
   run("INSERT OR IGNORE INTO family_members (family_id, user_id) VALUES (?, ?)", fam.id, user.id);
   for (const m of all<{ user_id: number }>("SELECT user_id FROM family_members WHERE family_id = ? AND user_id != ?", fam.id, user.id)) {
     notify(m.user_id, "family", `${user.name} joined ${fam.name}`, "/families");
@@ -65,9 +69,13 @@ export async function newInviteCode(form: FormData) {
 
 export async function connectFamily(form: FormData) {
   const fid = n(form, "family_id");
-  await familyAdmin(fid);
+  const user = await familyAdmin(fid);
+  if (codeGuessBlocked(user.id)) redirect("/families?error=" + encodeURIComponent("Too many wrong codes. Try again in an hour."));
   const other = get<{ id: number }>("SELECT id FROM families WHERE invite_code = ?", s(form, "code").toUpperCase());
-  if (!other || other.id === fid) redirect("/families?error=No+other+family+has+that+code");
+  if (!other || other.id === fid) {
+    codeMissed(user.id);
+    redirect("/families?error=No+other+family+has+that+code");
+  }
   const [a, b] = fid < other.id ? [fid, other.id] : [other.id, fid];
   run("INSERT OR IGNORE INTO family_links (family_a, family_b) VALUES (?, ?)", a, b);
   redirect("/families?ok=Families+connected");

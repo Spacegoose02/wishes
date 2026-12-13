@@ -1,5 +1,5 @@
 import "server-only";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { setRegion } from "./format";
@@ -440,12 +440,92 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE users ADD COLUMN sso_link_email TEXT COLLATE NOCASE;
   `,
+  // 31: shared wishes: one wish that also shows on a sibling's list, so one claim covers both kids
+  `
+  CREATE TABLE item_shares (
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, list_id)
+  );
+  CREATE INDEX idx_item_shares_list ON item_shares(list_id);
+  `,
+  // 32: when a wish was claimed, so claims nobody followed up on get a nudge (existing claims start now)
+  `
+  ALTER TABLE items ADD COLUMN claimed_at INTEGER;
+  ALTER TABLE items ADD COLUMN claim_nudged_at INTEGER;
+  UPDATE items SET claimed_at = unixepoch() WHERE claimed_by IS NOT NULL;
+  `,
+  // 33: where to ship gifts, shown only to people shopping for that person
+  `
+  ALTER TABLE profiles ADD COLUMN ship_address TEXT NOT NULL DEFAULT '';
+  `,
+  // 34: a giver's private idea jar: gift ideas for someone that only the giver sees
+  `
+  CREATE TABLE gift_ideas (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    price_cents INTEGER,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX idx_gift_ideas_user ON gift_ideas(user_id, profile_id);
+  `,
+  // 35: anonymous notes between a Secret Santa and the person they drew
+  `
+  CREATE TABLE santa_messages (
+    id INTEGER PRIMARY KEY,
+    exchange_id INTEGER NOT NULL REFERENCES exchanges(id) ON DELETE CASCADE,
+    santa_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    giftee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_santa INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX idx_santa_messages_pair ON santa_messages(exchange_id, santa_id, giftee_id);
+  `,
+  // 36: the buyer's gift tracker: bought, arrived, wrapped, given, and where it's hidden
+  `
+  ALTER TABLE purchases ADD COLUMN stage TEXT NOT NULL DEFAULT 'bought';
+  ALTER TABLE purchases ADD COLUMN hiding_spot TEXT NOT NULL DEFAULT '';
+  `,
+  // 37: wishes suggested by someone who doesn't manage the list wait for a manager's OK
+  `
+  ALTER TABLE items ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0;
+  `,
+  // 38: lookups by person (sign-ins, profiles, families, co-owned lists, claims) and price history by wish
+  `
+  CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+  CREATE INDEX IF NOT EXISTS idx_profiles_user ON profiles(user_id);
+  CREATE INDEX IF NOT EXISTS idx_profiles_linked ON profiles(linked_user_id);
+  CREATE INDEX IF NOT EXISTS idx_family_members_user ON family_members(user_id);
+  CREATE INDEX IF NOT EXISTS idx_list_owners_user ON list_owners(user_id);
+  CREATE INDEX IF NOT EXISTS idx_items_claimed_by ON items(claimed_by);
+  CREATE INDEX IF NOT EXISTS idx_price_history_item ON price_history(item_id, checked_at);
+  CREATE INDEX IF NOT EXISTS idx_purchases_buyer ON purchases(buyer_user_id);
+  `,
+  // 39: store photos are copied onto the server; image_source keeps the store's own address
+  `
+  ALTER TABLE items ADD COLUMN image_source TEXT NOT NULL DEFAULT '';
+  ALTER TABLE items ADD COLUMN image_cache_tried_at INTEGER;
+  -- A new store picture gets copied soon, even if the old one couldn't be.
+  CREATE TRIGGER items_image_changed AFTER UPDATE OF image_url ON items
+  WHEN NEW.image_url <> OLD.image_url AND NEW.image_url LIKE 'http%'
+  BEGIN UPDATE items SET image_cache_tried_at = NULL WHERE id = NEW.id; END;
+  `,
 ];
 
 function open(): DatabaseSync {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const db = new DatabaseSync(path.join(DATA_DIR, "wishes.db"));
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  // synchronous = NORMAL is safe with WAL and skips an fsync on every write, which is what
+  // makes saves feel slow on network or FUSE storage (e.g. Unraid's /mnt/user shares).
+  db.exec(
+    "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;" +
+      " PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;",
+  );
   const version = () => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   if (version() < MIGRATIONS.length) {
     // IMMEDIATE takes the write lock up front, so concurrent processes migrate one at a time.
@@ -468,21 +548,56 @@ function open(): DatabaseSync {
 }
 
 // Opened lazily (so builds don't touch it) and reused across hot reloads in dev.
-const g = globalThis as unknown as { __wishesDb?: DatabaseSync };
+const g = globalThis as unknown as { __wishesDb?: DatabaseSync; __wishesStmts?: Map<string, StatementSync> };
 function conn(): DatabaseSync {
   return g.__wishesDb ?? (g.__wishesDb = open());
+}
+
+// Compiling SQL costs more than running these small queries, so each statement is kept
+// and reused. The cache is dropped whenever the connection is.
+function stmt(sql: string): StatementSync {
+  const db = conn();
+  const cache = (g.__wishesStmts ??= new Map());
+  let s = cache.get(sql);
+  if (!s) {
+    s = db.prepare(sql);
+    if (cache.size >= 500) cache.clear();
+    cache.set(sql, s);
+  }
+  return s;
+}
+
+export function dataDir(): string {
+  return DATA_DIR;
+}
+
+export function schemaVersion(): number {
+  return MIGRATIONS.length;
+}
+
+// A consistent copy of the live database in one file (safe while the app is running).
+export function vacuumInto(file: string) {
+  conn().exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`);
+}
+
+// Let go of the database file so a restore can swap it; the next query opens (and migrates) it again.
+export function closeDb() {
+  const db = g.__wishesDb;
+  g.__wishesDb = undefined;
+  g.__wishesStmts = undefined;
+  db?.close();
 }
 
 type Param = string | number | bigint | null | Uint8Array;
 
 export function get<T>(sql: string, ...params: Param[]): T | undefined {
-  return conn().prepare(sql).get(...params) as T | undefined;
+  return stmt(sql).get(...params) as T | undefined;
 }
 export function all<T>(sql: string, ...params: Param[]): T[] {
-  return conn().prepare(sql).all(...params) as T[];
+  return stmt(sql).all(...params) as T[];
 }
 export function run(sql: string, ...params: Param[]) {
-  return conn().prepare(sql).run(...params);
+  return stmt(sql).run(...params);
 }
 export function tx<T>(fn: () => T): T {
   const db = conn();

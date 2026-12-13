@@ -5,13 +5,13 @@ import type { Profile } from "@/lib/types";
 import { logout } from "../actions/auth";
 import { deleteProfile, resetCalendarLink, revokeApiKey, rollAvatar, saveAccount, saveAlerts, saveProfile, sendTestAlert } from "../actions/account";
 import { listApiTokens } from "@/lib/apitokens";
-import { formatDate } from "@/lib/format";
 import { ApiKeyMaker } from "@/components/settings/ApiKeyMaker";
 import { mailEnabled } from "@/lib/mail";
 import { pushDeviceCount, vapidPublicKey } from "@/lib/push";
 import { PushToggle } from "@/components/PushToggle";
 import { AndroidAppServer } from "@/components/AndroidAppServer";
 import { BookmarkletLink } from "@/components/BookmarkletLink";
+import { extensionAvailable } from "@/lib/extension";
 import { CopyButton } from "@/components/CopyButton";
 import { siteOrigin } from "@/lib/origin";
 import { AvatarPicker, parseCollection } from "@/components/AvatarPicker";
@@ -23,6 +23,7 @@ import { AdminPanel } from "@/components/settings/AdminPanel";
 import { Flash, type SP } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { BADGES, parseBadges } from "@/lib/rewards";
+import { When } from "@/components/When";
 
 export const metadata = { title: "Settings" };
 
@@ -101,7 +102,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
   const profiles = myProfiles(user.id);
   const primary = profiles.find((p) => p.is_primary);
   const others = profiles.filter((p) => !p.is_primary);
-  const familyKids = familyProfiles(user.id).filter((p) => !p.is_primary && !p.linked_user_id);
+  const familyKids = familyProfiles(user.id, false).filter((p) => !p.is_primary && !p.linked_user_id);
   const editId = Number(sp.edit) || 0;
   const collection = parseCollection(user.unlocked_avatars);
   const badges = parseBadges(user.badges);
@@ -154,6 +155,58 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
               <li>On any store&apos;s product page, click it. Wishes opens in a new tab with the wish ready to add.</li>
             </ol>
             <p className="tiny muted m0">On a phone, use your browser&apos;s Share button and pick Wishes instead.</p>
+          </section>
+          {extensionAvailable() && (
+            <section id="extension" className="card stack">
+              <h2 className="m0">🧩 Browser extension</h2>
+              <p className="small muted m0">
+                A Wishes button for Chrome, Edge, Brave and Firefox. Click it on any product page to add it with the name,
+                price and picture filled in. It also tells you when a page is already on someone&apos;s list, and adds
+                any link you right-click.
+              </p>
+              <div><a className="btn small" href="/api/browser-extension" download>Download the extension</a></div>
+              <details>
+                <summary className="small fw-700 pointer">Chrome, Edge or Brave</summary>
+                <ol className="small m0 mt-6">
+                  <li>Unzip the download somewhere you&apos;ll keep it, like Documents.</li>
+                  <li>Open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) and turn on <strong>Developer mode</strong>.</li>
+                  <li>Click <strong>Load unpacked</strong> and pick the unzipped folder.</li>
+                  <li>A setup page opens with this Wishes&apos; address filled in. Press <strong>Save</strong> and allow access.</li>
+                  <li>Pin the Wishes button from the puzzle-piece menu.</li>
+                </ol>
+              </details>
+              <details>
+                <summary className="small fw-700 pointer">Firefox</summary>
+                <ol className="small m0 mt-6">
+                  <li>Open <code>about:debugging#/runtime/this-firefox</code> and click <strong>Load Temporary Add-on</strong>.</li>
+                  <li>Pick the downloaded .zip. Then press <strong>Save</strong> on the setup page and allow access.</li>
+                </ol>
+                <p className="tiny muted m0 mt-6">Firefox forgets temporary add-ons when it restarts. To keep it, an admin can have the zip signed for free at addons.mozilla.org (choose &quot;On your own&quot;).</p>
+              </details>
+            </section>
+          )}
+          <section id="iphone" className="card stack">
+            <h2 className="m0">📱 Add to Wishes on iPhone and iPad</h2>
+            <p className="small muted m0">
+              iPhones don&apos;t let web apps sit in the Share menu, so make a tiny Shortcut that does it. It takes about a
+              minute, once per phone. After that, tap Share in Safari, Amazon or any store app, pick <strong>Add to Wishes</strong>,
+              and Wishes opens with the link ready to add.
+            </p>
+            <ol className="small m0 stack gap-4">
+              <li>Open the <strong>Shortcuts</strong> app and tap <strong>+</strong> to make a new shortcut. Name it <strong>Add to Wishes</strong>.</li>
+              <li>Tap the <strong>ⓘ</strong> (or the name at the top, then <strong>Details</strong>) and turn on <strong>Show in Share Sheet</strong>. Set it to receive <strong>URLs</strong> and <strong>Safari web pages</strong>.</li>
+              <li>Add the action <strong>URL Encode</strong>. It fills in <em>Shortcut Input</em> by itself.</li>
+              <li>Add the action <strong>Text</strong>, paste the address below, then tap at the very end and insert the <em>URL Encoded Text</em> variable.</li>
+              <li>Add the action <strong>Open URLs</strong>. Tap <strong>Done</strong>.</li>
+            </ol>
+            <div className="row nowrap">
+              <input readOnly value={`${await siteOrigin()}/share?url=`} aria-label="Address for the Text action" />
+              <CopyButton text={`${await siteOrigin()}/share?url=`} />
+            </div>
+            <p className="tiny muted m0">
+              The first time, Safari may ask you to sign in to Wishes. If you put Wishes on your Home Screen, links still open in
+              Safari; that&apos;s fine, your lists are the same.
+            </p>
           </section>
           <section id="calendar" className="card stack">
             <h2 className="m0">📅 Calendar feed</h2>
@@ -263,7 +316,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
               <div key={t.id} className="row gap-8">
                 <div className="grow">
                   <strong>{t.name}</strong>
-                  <div className="tiny muted">Made {formatDate(t.created_at)} · {t.last_used_at ? `last used ${formatDate(t.last_used_at, true)}` : "not used yet"}</div>
+                  <div className="tiny muted">Made <When at={t.created_at} /> · {t.last_used_at ? <>last used <When at={t.last_used_at} time /></> : "not used yet"}</div>
                 </div>
                 <form action={revokeApiKey}>
                   <input type="hidden" name="token_id" value={t.id} />

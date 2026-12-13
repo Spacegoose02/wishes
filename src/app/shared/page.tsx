@@ -19,7 +19,11 @@ export default async function SharedPage() {
     <>
       <div className="section-head">
         <h1 className="m0">Family lists</h1>
-        <Link href="/purchases" className="btn small secondary">🛍️ My shopping</Link>
+        <div className="row gap-6">
+          {lists.length > 1 && <Link href="/purchases/compare" className="btn small ghost">⚖️ Compare siblings</Link>}
+          <Link href="/purchases/claims" className="btn small ghost">🎀 My claims</Link>
+          <Link href="/purchases" className="btn small secondary">🛍️ My shopping</Link>
+        </div>
       </div>
       <p className="muted">Lists your families shared with you. Claim a gift so nobody doubles up; the list owner won&apos;t see it.</p>
       {lists.length === 0 && (

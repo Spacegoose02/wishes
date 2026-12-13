@@ -45,7 +45,7 @@ const TITLES: Record<string, string> = {
   deal: "🏷️ Price drop", family: "🏡 Family news", purchase: "🧾 Purchase", approval: "🧒 Wish to approve",
   badge: "🌟 New badge", pledge: "🤝 Group gift", reminder: "⏰ Reminder", santa: "🎅 Secret Santa",
   thanks: "💌 Thank-you", unwanted: "🙅 Change of plans", question: "❓ Question", answer: "💬 Answer",
-  new_wishes: "✨ New wishes",
+  new_wishes: "✨ New wishes", suggestion: "💡 Wish suggestion",
 };
 
 export function emailSubject(message: string): string {

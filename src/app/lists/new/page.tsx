@@ -12,7 +12,10 @@ export default async function NewListPage({ searchParams }: { searchParams: SP }
   const user = await requireUser();
   const mine = myProfiles(user.id);
   const people = familyPeople(user.id);
-  const familyKids = familyProfiles(user.id).filter((p) => !p.is_primary && !p.linked_user_id);
+  const own = new Set(familyPeople(user.id, false).map((p) => p.id));
+  const ownPeople = people.filter((p) => own.has(p.id));
+  const connectedPeople = people.filter((p) => !own.has(p.id));
+  const familyKids = familyProfiles(user.id, false).filter((p) => !p.is_primary && !p.linked_user_id);
   const sp = await searchParams;
   const pre = typeof sp.for === "string" ? sp.for : sp.profile ? `p:${sp.profile}` : `p:${mine[0]?.id}`;
   return (
@@ -27,9 +30,14 @@ export default async function NewListPage({ searchParams }: { searchParams: SP }
                 <option key={p.id} value={`p:${p.id}`}>{p.is_primary ? `${p.name} (me)` : p.name}</option>
               ))}
             </optgroup>
-            {people.length > 0 && (
+            {ownPeople.length > 0 && (
               <optgroup label="People in my families">
-                {people.map((p) => <option key={p.id} value={`u:${p.id}`}>{p.name}</option>)}
+                {ownPeople.map((p) => <option key={p.id} value={`u:${p.id}`}>{p.name}</option>)}
+              </optgroup>
+            )}
+            {connectedPeople.length > 0 && (
+              <optgroup label="Connected families (secret idea lists)">
+                {connectedPeople.map((p) => <option key={p.id} value={`u:${p.id}`}>{p.name} (secret)</option>)}
               </optgroup>
             )}
             {familyKids.length > 0 && (

@@ -123,6 +123,10 @@ async function viaSolver(url: URL): Promise<{ status: number; html: string; fina
       });
       const data = (await res.json()) as { status?: string; solution?: { status?: number; response?: string; url?: string } };
       const html = data.solution?.response ?? "";
+      // FlareSolverr's browser follows redirects on its own, past the checks safeFetch makes, so
+      // a page that bounced it into the home network is thrown away instead of shown.
+      const landed = data.solution?.url ? new URL(data.solution.url) : url;
+      if (!(await assertPublicUrl(landed).then(() => true, () => false))) return null;
       if (data.status === "ok" && html && !isBotWall(html)) {
         return { status: data.solution?.status ?? 200, html: html.slice(0, 4_000_000), finalUrl: new URL(data.solution?.url || url.toString()) };
       }

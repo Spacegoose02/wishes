@@ -1,9 +1,9 @@
 import "server-only";
+import crypto from "node:crypto";
 import { redirect } from "next/navigation";
 import { get, run } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getList, isManager, isRecipient, listAccess, familyPeople, type ListWithOwner } from "@/lib/access";
-import { randomToken } from "@/lib/crypto";
 import { fetchProduct, normalizeUrl, type ProductInfo } from "@/lib/scrape";
 import { storeFromHost } from "@/lib/scrape/stores";
 import { parseMoney } from "@/lib/format";
@@ -14,6 +14,8 @@ import { aiEnabled, describeImage, friendlyError } from "@/lib/ai";
 import { parseScreenshotReply, SCREENSHOT_PROMPT, SCREENSHOT_SCHEMA, type ScreenshotInfo } from "@/lib/screenshot";
 import { validKind } from "@/lib/kinds";
 import type { Item, User } from "@/lib/types";
+import { isSharedInto, setShares, sharedWithUser } from "@/lib/sharedwishes";
+import { safeBack } from "@/lib/back";
 export { insertItem } from "@/lib/wishes";
 import { isValidAvatar, AVATARS } from "@/components/Avatar";
 import { parseCollection } from "@/components/AvatarPicker";
@@ -49,9 +51,47 @@ export function noSpoil(item: Pick<Item, "surprise">, user: User, list: ListWith
   if (item.surprise && isRecipient(user.id, list)) redirect(`/lists/${list.id}`);
 }
 
+// A shared wish shows on more than one list; send people back to the one they were looking at.
+export function pageFor(form: FormData, item: Pick<Item, "id">, list: Pick<ListWithOwner, "id">): string {
+  const from = n(form, "from");
+  return from && from !== list.id && isSharedInto(item.id, from) ? `/lists/${from}` : `/lists/${list.id}`;
+}
+
+export { withMsg } from "@/lib/back";
+export function backTo(form: FormData, fallback: string): string {
+  return safeBack(s(form, "back")) ?? fallback;
+}
+
+// The person a wish is for (on its own list, or a sibling's list it's shared into) never
+// sees who's getting it, and can't claim it for themselves.
+export function isForThem(userId: number, item: Pick<Item, "id">, list: ListWithOwner): boolean {
+  return isRecipient(userId, list) || sharedWithUser(item.id, userId);
+}
+
+// The add and edit forms carry "Shared with" checkboxes only when there's a sibling to pick.
+export function saveShares(form: FormData, item: Pick<Item, "id" | "list_id" | "surprise">, userId: number) {
+  if (!form.get("share_form")) return;
+  setShares(item, form.getAll("share_list_id").map(Number).filter((x) => Number.isInteger(x) && x > 0), userId);
+}
+
+// About 40 random bits after the word (8 letters from 32, no look-alikes like O/0 or I/1), so
+// a family code can't be guessed. Older, shorter codes keep working until they're renewed.
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export function inviteCode(): string {
   const words = ["GOOSE", "RACCOON", "STAR", "MAPLE", "COMET", "PICKLE", "WAFFLE", "OTTER", "SPROUT", "PEBBLE"];
-  return `${words[Math.floor(Math.random() * words.length)]}-${randomToken(4).toUpperCase().replace(/[^A-Z0-9]/g, "X").slice(0, 5)}`;
+  const tail = Array.from({ length: 8 }, () => CODE_LETTERS[crypto.randomInt(CODE_LETTERS.length)]).join("");
+  return `${words[crypto.randomInt(words.length)]}-${tail}`;
+}
+
+// Wrong family codes per person: a few typos are fine, a guessing run is not.
+const codeMisses = new Map<number, number[]>();
+export function codeGuessBlocked(userId: number, now = Date.now()): boolean {
+  const recent = (codeMisses.get(userId) ?? []).filter((t) => now - t < 3_600_000);
+  codeMisses.set(userId, recent);
+  return recent.length >= 10;
+}
+export function codeMissed(userId: number, now = Date.now()) {
+  codeMisses.set(userId, [...(codeMisses.get(userId) ?? []), now]);
 }
 
 export function setHiddenUsers(listId: number, ownerId: number, ids: number[]) {
@@ -163,4 +203,10 @@ export function details(form: FormData): [number | null, string, string, string,
     sizesFromForm(form),
     s(form, "gift_notes").slice(0, 600),
   ];
+}
+
+// The shipping address from ProfileDetailsFields, or undefined when the form didn't carry it.
+export function shipAddress(form: FormData): string | undefined {
+  if (!form.get("ship_form")) return undefined;
+  return String(form.get("ship_address") ?? "").replace(/\r\n/g, "\n").trim().slice(0, 300);
 }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Add to Wishes</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main>
+    <h1><img src="icons/icon-48.png" alt="" /> Add to Wishes</h1>
+    <div id="setup" hidden>
+      <p>Tell the button where your Wishes lives first.</p>
+      <p style="margin-top: 10px"><button id="open-options" class="btn">Set up</button></p>
+    </div>
+    <div id="ready" class="stack" hidden>
+      <p id="page" class="muted"></p>
+      <div id="found" class="found" hidden></div>
+      <button id="add" class="btn">✨ Add this to Wishes</button>
+      <a id="open" class="btn secondary" target="_blank" rel="noopener">Open Wishes</a>
+      <p class="muted">Right-click any product link to add it, too.</p>
+    </div>
+  </main>
+  <script src="preset.js"></script>
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

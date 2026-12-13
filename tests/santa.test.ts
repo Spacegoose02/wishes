@@ -82,3 +82,30 @@ describe("exchanges", () => {
     ]);
   });
 });
+
+describe("anonymous Santa notes", () => {
+  it("passes notes both ways within the current draw, without naming the Santa", async () => {
+    const t = await (await import("./helpers")).testDb();
+    const santa = await import("@/lib/santa");
+    const [a, b, c] = ["sn-a", "sn-b", "sn-c"].map(t.user);
+    const fam = t.family("SantaNotes", a, b, c);
+    const ex = Number(t.db.run("INSERT INTO exchanges (family_id, name) VALUES (?, 'Notes')", fam).lastInsertRowid);
+    santa.setParticipants(ex, [a, b, c].map((u) => ({ id: u.id, household: "" })));
+    expect(santa.sendSantaNote(ex, a.id, "giftee", "hi")).toEqual({ ok: false, error: "Names haven't been drawn yet." });
+    expect(santa.runDraw(ex).ok).toBe(true);
+
+    const giftee = santa.myMatch(ex, a.id)!.id;
+    const sent = santa.sendSantaNote(ex, a.id, "giftee", "  What size   are you? ");
+    expect(sent).toEqual({ ok: true, recipient: giftee });
+    // The giftee answers their own Santa, and only learns it's "your Secret Santa".
+    expect(santa.santaOf(ex, giftee)).toBe(a.id);
+    expect(santa.sendSantaNote(ex, giftee, "santa", "Medium!")).toEqual({ ok: true, recipient: a.id });
+    expect(santa.santaNotes(ex, a.id, giftee).map((m) => [m.from_santa, m.body])).toEqual([[1, "What size are you?"], [0, "Medium!"]]);
+    expect(santa.sendSantaNote(ex, a.id, "giftee", "   ")).toEqual({ ok: false, error: "Write something first." });
+
+    // A redraw starts a fresh page for every pairing.
+    santa.runDraw(ex);
+    const now = santa.myMatch(ex, a.id)!.id;
+    expect(santa.santaNotes(ex, a.id, now).length).toBe(now === giftee ? 2 : 0);
+  });
+});

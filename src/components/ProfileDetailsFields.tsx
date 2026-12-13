@@ -21,6 +21,11 @@ export function ProfileDetailsFields({ p, showAge = true }: { p?: Partial<Profil
         ))}
       </div>
       <label>Other notes for shoppers<textarea name="gift_notes" defaultValue={p?.gift_notes ?? ""} placeholder="Prefers experiences over stuff; collects Hot Wheels; allergic to latex" className="min-h-60" /></label>
+      <input type="hidden" name="ship_form" value="1" />
+      <label>📬 Where to ship gifts (optional)
+        <textarea name="ship_address" defaultValue={p?.ship_address ?? ""} maxLength={300} placeholder={"Maya Rivera\n12 Maple Lane\nSpringfield, IL 62704"} className="min-h-60" />
+      </label>
+      <p className="tiny muted m0">Only people shopping for {p?.name || "them"} see this, and only after they claim or buy something. Handy for grandparents ordering online.</p>
     </fieldset>
   );
 }

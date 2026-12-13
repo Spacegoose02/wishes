@@ -14,7 +14,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Confetti } from "@/components/Confetti";
 import { kindInfo } from "@/lib/kinds";
 
-export const metadata = { title: "Shared list" };
+export const metadata = { title: "Shared list", robots: { index: false, follow: false } };
 
 // Guest view for a whitelisted email: no account needed. Guests see what's already been
 // bought (so nobody doubles up) and can mark their own purchases, but not who bought the rest.
@@ -82,7 +82,7 @@ export default async function GuestListPage({ params, searchParams }: { params: 
                 </div>
               </div>
               <div className="item-actions">
-                {guest.can_edit ? (
+                {guest.can_edit && it.created_by_guest?.toLowerCase() === guest.email.toLowerCase() ? (
                   <form action={guestDeleteItem}>
                     <input type="hidden" name="token" value={token} />
                     <input type="hidden" name="item_id" value={it.id} />

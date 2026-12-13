@@ -62,6 +62,7 @@ export function fillDetails(standIn: Profile, own: Profile | undefined): Profile
     sizes,
     sizes_updated_at: sizes === standIn.sizes ? standIn.sizes_updated_at : own.sizes_updated_at,
     gift_notes: standIn.gift_notes || own.gift_notes,
+    ship_address: standIn.ship_address || own.ship_address,
   };
 }
 
@@ -90,4 +91,11 @@ export function sizesStale(p: Pick<Profile, "sizes" | "sizes_updated_at">, now =
 
 export function monthsAgo(ts: number | null, now = Date.now()): number {
   return ts ? Math.max(0, Math.floor((now / 1000 - ts) / (30.44 * 86400))) : 0;
+}
+
+// Where to ship gifts is for people actually shopping: list managers (who aren't the person), and
+// shoppers once they've claimed, bought or chipped in on something on one of the person's lists.
+export function canSeeAddress(opts: { recipient: boolean; manager: boolean; involved: boolean }): boolean {
+  if (opts.recipient) return false;
+  return opts.manager || opts.involved;
 }

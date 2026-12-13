@@ -13,7 +13,8 @@ import { createApiToken, revokeApiToken } from "@/lib/apitokens";
 import { sizesFromForm } from "@/lib/profile";
 import { notify } from "@/lib/notify";
 import { removeSubscription, saveSubscription, validSubscription } from "@/lib/push";
-import { s, n, THEMES, avatarFor, details } from "./_shared";
+import { s, n, THEMES, avatarFor, details, shipAddress } from "./_shared";
+import { localBack } from "@/lib/next";
 
 export async function saveAccount(form: FormData) {
   const user = await requireUser();
@@ -26,6 +27,8 @@ export async function saveAccount(form: FormData) {
     "UPDATE profiles SET name = ?, avatar = ?, birthday = ?, age = ?, likes = ?, dislikes = ?, sizes = ?, gift_notes = ? WHERE user_id = ? AND is_primary = 1",
     name, avatar, s(form, "birthday") || null, ...details(form), user.id,
   );
+  const ship = shipAddress(form);
+  if (ship !== undefined) run("UPDATE profiles SET ship_address = ? WHERE user_id = ? AND is_primary = 1", ship, user.id);
   redirect("/settings?ok=Saved");
 }
 
@@ -50,7 +53,7 @@ export async function saveProfile(form: FormData) {
   const user = await requireUser();
   const id = n(form, "profile_id");
   const name = s(form, "name").slice(0, 60);
-  const back = s(form, "back").startsWith("/") ? s(form, "back") : "/settings?tab=profiles";
+  const back = localBack(s(form, "back"), "/settings?tab=profiles");
   const join = back.includes("?") ? "&" : "?";
   if (!name) redirect(back + join + "error=Profiles+need+a+name");
   let avatar = avatarFor(user, s(form, "avatar"), "goose");
@@ -65,10 +68,12 @@ export async function saveProfile(form: FormData) {
       "UPDATE profiles SET name = ?, avatar = ?, birthday = ?, age = ?, likes = ?, dislikes = ?, sizes = ?, gift_notes = ? WHERE id = ?",
       name, avatar, s(form, "birthday") || null, ...details(form), profile.id,
     );
+    const ship = shipAddress(form);
+    if (ship !== undefined) run("UPDATE profiles SET ship_address = ? WHERE id = ?", ship, profile.id);
   } else {
     run(
-      "INSERT INTO profiles (user_id, name, avatar, birthday, age, likes, dislikes, sizes, gift_notes, sizes_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())",
-      user.id, name, avatar, s(form, "birthday") || null, ...details(form),
+      "INSERT INTO profiles (user_id, name, avatar, birthday, age, likes, dislikes, sizes, gift_notes, sizes_updated_at, ship_address) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch(), ?)",
+      user.id, name, avatar, s(form, "birthday") || null, ...details(form), shipAddress(form) ?? "",
     );
   }
   redirect(back + join + "ok=Profile+saved");
@@ -78,7 +83,7 @@ export async function saveProfile(form: FormData) {
 export async function renameProfile(form: FormData) {
   const user = await requireUser();
   const profile = get<Profile>("SELECT * FROM profiles WHERE id = ?", n(form, "profile_id"));
-  const back = s(form, "back").startsWith("/") ? s(form, "back") : "/";
+  const back = localBack(s(form, "back"), "/");
   const join = back.includes("?") ? "&" : "?";
   const name = s(form, "name").slice(0, 60);
   if (!profile || !canEditProfile(user.id, profile) || profile.is_primary) redirect(back + join + "error=You+can't+rename+that+profile");

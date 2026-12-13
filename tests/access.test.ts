@@ -73,6 +73,15 @@ describe("list visibility", () => {
     expect(access.sharedWithMe(dad.id).some((x) => x.id === l.id)).toBe(true);
   });
 
+  it("a secret list for a grown-up stays hidden from them even if 'hide from' is cleared", () => {
+    const standIn = Number(db.run("INSERT INTO profiles (user_id, name, linked_user_id) VALUES (?, 'Dad', ?)", mom.id, dad.id).lastInsertRowid);
+    const l = list(standIn);
+    expect(access.listAccess(dad, l)).toBe("none");
+    expect(access.sharedWithMe(dad.id).some((x) => x.id === l.id)).toBe(false);
+    expect(access.listShoppers(l.id)).not.toContain(dad.id);
+    expect(access.listAccess(cousin, l)).toBe("viewer");
+  });
+
   it("co-owners manage the list", () => {
     const l = list(profileOf(mom, "Kiddo"));
     db.run("INSERT INTO list_owners (list_id, user_id) VALUES (?, ?)", l.id, dad.id);
@@ -98,5 +107,13 @@ describe("profile editing", () => {
     expect(access.canEditProfile(dad.id, kid)).toBe(true);
     expect(access.canEditProfile(stranger.id, kid)).toBe(false);
     expect(access.canEditProfile(dad.id, momsOwn)).toBe(false);
+  });
+
+  it("connected families can't edit kid profiles", () => {
+    const kid = db.get<Profile>("SELECT * FROM profiles WHERE user_id = ? AND is_primary = 0", mom.id)!;
+    expect(access.canEditProfile(grandma.id, kid)).toBe(false);
+    expect(access.familyPeople(grandma.id).map((p) => p.id)).toContain(mom.id);
+    expect(access.familyPeople(grandma.id, false).map((p) => p.id)).not.toContain(mom.id);
+    expect(access.familyProfiles(grandma.id, false).some((p) => p.id === kid.id)).toBe(false);
   });
 });

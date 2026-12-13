@@ -34,6 +34,7 @@ export type Profile = {
   sizes: string;
   gift_notes: string;
   sizes_updated_at: number | null;
+  ship_address: string;
 };
 
 export type Family = {
@@ -87,8 +88,11 @@ export type Item = {
   kind: "product" | "experience" | "gift_card" | "fund";
   archive_reason: "" | "received" | "unwanted";
   surprise: number;
+  suggested: number;
   rank: number | null;
   added_by: number | null;
+  claimed_at: number | null;
+  claim_nudged_at: number | null;
   created_at: number;
 };
 
@@ -122,5 +126,7 @@ export type Purchase = {
   tracking: string;
   carrier: string;
   expected_at: string | null;
+  stage: "bought" | "arrived" | "wrapped" | "given";
+  hiding_spot: string;
   created_at: number;
 };

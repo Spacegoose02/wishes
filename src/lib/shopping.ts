@@ -17,13 +17,16 @@ export type ToBuy = {
   event_date: string | null;
   for_name: string;
   for_avatar: string;
+  for_profile_id: number;
+  image_url: string;
+  store: string;
 };
 
 // Claimed but not yet bought, soonest event first (no date last).
 export function toBuy(user: User): ToBuy[] {
   return all<ToBuy>(
     `SELECT i.id, i.list_id, i.title, i.url, i.price_cents, i.quantity, l.title AS list_title, l.emoji AS list_emoji,
-            l.event_date, p.name AS for_name, p.avatar AS for_avatar
+            l.event_date, p.name AS for_name, p.avatar AS for_avatar, p.id AS for_profile_id, i.image_url, i.store
      FROM items i JOIN lists l ON l.id = i.list_id JOIN profiles p ON p.id = l.profile_id
      WHERE i.claimed_by = ? AND i.purchased = 0 AND i.needs_approval = 0 AND i.archived_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM purchases pu WHERE pu.item_id = i.id AND pu.buyer_user_id = ? AND pu.status != 'rejected')
