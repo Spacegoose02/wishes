@@ -53,6 +53,7 @@ Self-hosted family wishlists for kids and grown-ups. Raccoons and geese welcome.
 - **Where to ship**: an optional shipping address on each profile, shown only to people shopping for them once they claim or buy something.
 - **Idea jar**: private gift ideas for anyone in your families, kept all year. Turn one into a surprise gift when you're ready.
 - **Gift closet**: on My shopping, move each gift from bought to arrived, wrapped and given, and note where you hid it. Only the buyer sees it.
+- **Shopping views**: tap 🛒 Shop this list for a checklist of what's still available (claimed things drop to the bottom), plus Most wanted, By store, By budget and a big-picture Gallery. My shopping adds My claims (everything you're getting, by stage), a Gift planner (one budget per person with a running total) and Compare siblings (two lists side by side, shared wishes marked). The person a list is for never sees any of it.
 - **Secret Santa notes**: Santas can ask the person they drew questions, and get answers, without giving themselves away.
 - **Voice wishes**: in kid mode, kids tap 🎤 and say what they want (Chrome, Edge and Safari).
 - **Browser extension**: an Add to Wishes button for Chrome, Edge and Firefox that fills in the wish, shows when a page is already on a list, and adds right-clicked links. Download it from Settings → Me; see [browser-extension/README.md](browser-extension/README.md).

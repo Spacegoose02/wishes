@@ -14,7 +14,7 @@ import { requireUser } from "@/lib/auth";
 import type { Item } from "@/lib/types";
 import { sharedListIds } from "@/lib/sharedwishes";
 import { cleanHidingSpot, validStage } from "@/lib/giftstage";
-import { noSpoil, s, n, ownList, viewList, recomputePurchased, pageFor, isForThem } from "./_shared";
+import { noSpoil, s, n, ownList, viewList, recomputePurchased, pageFor, isForThem, backTo, withMsg } from "./_shared";
 
 export async function recordPurchase(form: FormData) {
   const item = get<Item>("SELECT * FROM items WHERE id = ?", n(form, "item_id"));
@@ -39,7 +39,8 @@ export async function recordPurchase(form: FormData) {
       if (!isRecipient(uid, list)) notify(uid, "purchase", `${user.name} bought ${item.title}. Please review it.`, `/lists/${list.id}/purchases`);
     }
   }
-  redirect(`${pageFor(form, item, list)}?ok=${encodeURIComponent(pending ? "Marked bought. A list manager will review it." : self ? "Marked as got it" : "Marked bought")}#item-${item.id}`);
+  const msg = pending ? "Marked bought. A list manager will review it." : self ? "Marked as got it" : "Marked bought";
+  redirect(withMsg(self ? pageFor(form, item, list) : backTo(form, pageFor(form, item, list)), "ok", msg, `#item-${item.id}`));
 }
 
 export async function reviewPurchase(form: FormData) {
@@ -101,7 +102,8 @@ export async function thankGiver(form: FormData) {
 export async function saveBudget(form: FormData) {
   const user = await requireUser();
   const ok = setBudget(user.id, n(form, "profile_id"), s(form, "occasion"), new Date().getFullYear(), parseMoney(form.get("amount")));
-  redirect(`/purchases?${ok ? "ok=Budget+saved" : "error=Pick+someone+from+your+families"}#budgets`);
+  const back = backTo(form, "/purchases");
+  redirect(withMsg(back, ok ? "ok" : "error", ok ? "Budget saved" : "Pick someone from your families", back === "/purchases" ? "#budgets" : ""));
 }
 
 // Tracking number and expected arrival, set by the buyer or a list manager.
@@ -125,5 +127,6 @@ export async function saveGiftStage(form: FormData) {
   const stage = validStage(s(form, "stage")) ?? p.stage;
   const spot = form.has("hiding_spot") ? cleanHidingSpot(s(form, "hiding_spot")) : p.hiding_spot;
   run("UPDATE purchases SET stage = ?, hiding_spot = ? WHERE id = ?", stage, stage === "given" ? "" : spot, p.id);
-  redirect(`/purchases?ok=${encodeURIComponent(stage === "given" ? "Given! 🎉" : "Saved")}#closet`);
+  const back = backTo(form, "/purchases");
+  redirect(withMsg(back, "ok", stage === "given" ? "Given! 🎉" : "Saved", back === "/purchases" ? "#closet" : ""));
 }

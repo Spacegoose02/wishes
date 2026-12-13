@@ -316,6 +316,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
           </div>
         </div>
         <div className="row gap-6">
+          {!recipient && allItems.length > 0 && <Link href={`/lists/${list.id}/shop`} className="btn small">🛒 Shop this list</Link>}
           {!recipient && (
             <Link href={`/lists/${list.id}/purchases`} className="btn small secondary">
               🧾 Purchases{pendingReviews > 0 && <span className="badge">{pendingReviews}</span>}

@@ -11,6 +11,7 @@ import { Tracking } from "@/components/Tracking";
 import { Avatar } from "@/components/Avatar";
 import { ideasFor } from "@/lib/ideajar";
 import { When } from "@/components/When";
+import { ShoppingTabs } from "@/components/ShoppingTabs";
 
 export const metadata = { title: "My shopping" };
 
@@ -41,6 +42,7 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
         <h1 className="m0">🛍️ My shopping</h1>
         <Link href="/ideas" className="btn small secondary">💡 Idea jar{ideaTotal > 0 ? ` (${ideaTotal})` : ""}</Link>
       </div>
+      <ShoppingTabs current="/purchases" />
 
       <section className="section">
         <div className="section-head">

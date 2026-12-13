@@ -16,7 +16,7 @@ import { announceWishes } from "@/lib/fresh";
 import { amazonListUrl, MAX_IMPORT, parseAmazonList, wishesFromCsv, type ImportedWish } from "@/lib/importer";
 import { answerQuestion, askQuestion, deleteQuestion, questionOnList } from "@/lib/questions";
 import type { Item, Profile } from "@/lib/types";
-import { noSpoil, s, n, ownList, viewList, doAutofill, doReadScreenshot, itemFields, insertItem, recomputePurchased, withPicture, pageFor, isForThem, saveShares } from "./_shared";
+import { noSpoil, s, n, ownList, viewList, doAutofill, doReadScreenshot, itemFields, insertItem, recomputePurchased, withPicture, pageFor, isForThem, saveShares, backTo, withMsg } from "./_shared";
 import { unshare } from "@/lib/sharedwishes";
 import { guessCategory, validCategory } from "@/lib/categories";
 import { extractUrls, mapLimit } from "@/lib/links";
@@ -110,11 +110,13 @@ export async function claimItem(form: FormData) {
   } else if (action === "claim" && item.claimed_by && item.claimed_by !== user.id) {
     // Two people tapped at about the same time: say so instead of quietly flipping back.
     const msg = `${item.claimed_name ?? "Someone"} just said they'll get ${item.title}, so it's taken. Pick another wish?`;
-    redirect(`${pageFor(form, item, list)}?error=${encodeURIComponent(msg)}#item-${item.id}`);
+    redirect(withMsg(backTo(form, pageFor(form, item, list)), "error", msg, `#item-${item.id}`));
   } else if (action === "unclaim" && item.claimed_by === user.id) {
     run("UPDATE items SET claimed_by = NULL, claimed_name = NULL, claimed_at = NULL, claim_nudged_at = NULL WHERE id = ?", item.id);
   }
   revalidatePath(pageFor(form, item, list));
+  revalidatePath(`${pageFor(form, item, list)}/shop`);
+  revalidatePath(backTo(form, pageFor(form, item, list)).split("?")[0]);
 }
 
 export async function refreshItem(form: FormData) {

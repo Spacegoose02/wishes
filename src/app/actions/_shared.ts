@@ -15,6 +15,7 @@ import { parseScreenshotReply, SCREENSHOT_PROMPT, SCREENSHOT_SCHEMA, type Screen
 import { validKind } from "@/lib/kinds";
 import type { Item, User } from "@/lib/types";
 import { isSharedInto, setShares, sharedWithUser } from "@/lib/sharedwishes";
+import { safeBack } from "@/lib/back";
 export { insertItem } from "@/lib/wishes";
 import { isValidAvatar, AVATARS } from "@/components/Avatar";
 import { parseCollection } from "@/components/AvatarPicker";
@@ -54,6 +55,11 @@ export function noSpoil(item: Pick<Item, "surprise">, user: User, list: ListWith
 export function pageFor(form: FormData, item: Pick<Item, "id">, list: Pick<ListWithOwner, "id">): string {
   const from = n(form, "from");
   return from && from !== list.id && isSharedInto(item.id, from) ? `/lists/${from}` : `/lists/${list.id}`;
+}
+
+export { withMsg } from "@/lib/back";
+export function backTo(form: FormData, fallback: string): string {
+  return safeBack(s(form, "back")) ?? fallback;
 }
 
 // The person a wish is for (on its own list, or a sibling's list it's shared into) never
