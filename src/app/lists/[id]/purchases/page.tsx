@@ -14,6 +14,8 @@ import { When } from "@/components/When";
 
 export const metadata = { title: "Purchases" };
 
+const buyerKey = (p: Purchase) => (p.buyer_user_id ? `u${p.buyer_user_id}` : `n${p.buyer_name}`);
+
 const STATUS: Record<string, string> = { confirmed: "✅ Confirmed", pending: "⏳ Waiting for review", rejected: "✖ Not confirmed" };
 
 export default async function PurchasesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -21,11 +23,17 @@ export default async function PurchasesPage({ params, searchParams }: { params: 
   const list = getList(Number((await params).id));
   if (!list || listAccess(user, list) === "none" || isRecipient(user.id, list)) notFound();
   const manager = isManager(user.id, list);
-  const rows = all<Purchase>("SELECT * FROM purchases WHERE list_id = ? ORDER BY status = 'pending' DESC, created_at DESC", list.id);
-  const pending = rows.filter((r) => r.status === "pending");
-  const spent = rows.filter((r) => r.status !== "rejected").reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
+  const allRows = all<Purchase>("SELECT * FROM purchases WHERE list_id = ? ORDER BY status = 'pending' DESC, created_at DESC", list.id);
+  // "Bought by" filter: me, everyone else, or one buyer. Totals and reviews always cover everyone.
+  const sp = await searchParams;
+  const by = typeof sp.by === "string" ? sp.by : "";
+  const buyers = [...new Map(allRows.filter((r) => r.buyer_user_id !== user.id).map((r) => [buyerKey(r), r.buyer_name || "Someone"])).entries()];
+  const rows = allRows.filter((r) => !by || (by === "me" ? r.buyer_user_id === user.id : by === "others" ? r.buyer_user_id !== user.id : buyerKey(r) === by));
+  const mineCount = allRows.filter((r) => r.buyer_user_id === user.id).length;
+  const pending = allRows.filter((r) => r.status === "pending");
+  const spent = allRows.filter((r) => r.status !== "rejected").reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
   const byBuyer = new Map<string, number>();
-  for (const r of rows) if (r.status !== "rejected") byBuyer.set(r.buyer_name, (byBuyer.get(r.buyer_name) ?? 0) + (r.price_cents ?? 0) * r.quantity);
+  for (const r of allRows) if (r.status !== "rejected") byBuyer.set(r.buyer_name, (byBuyer.get(r.buyer_name) ?? 0) + (r.price_cents ?? 0) * r.quantity);
 
   return (
     <div className="narrow-860">
@@ -71,7 +79,21 @@ export default async function PurchasesPage({ params, searchParams }: { params: 
             {[...byBuyer.entries()].map(([name, cents]) => <span key={name} className="pill">{name}: {formatMoney(cents)}</span>)}
           </div>
         )}
-        {rows.length === 0 && <div className="empty"><div className="big" aria-hidden="true">🛍️</div>Nothing bought yet.</div>}
+        {allRows.length > 0 && (
+          <div className="row chips gap-6" role="group" aria-label="Bought by">
+            {[
+              { id: "", label: `Everyone (${allRows.length})` },
+              { id: "me", label: `🙋 Bought by me (${mineCount})` },
+              ...(buyers.length ? [{ id: "others", label: `👥 Bought by others (${allRows.length - mineCount})` }] : []),
+              ...(buyers.length > 1 ? buyers.map(([k, name]) => ({ id: k, label: `${name} (${allRows.filter((r) => buyerKey(r) === k).length})` })) : []),
+            ].map((f) => (
+              <Link key={f.id} href={`/lists/${list.id}/purchases${f.id ? `?by=${encodeURIComponent(f.id)}` : ""}`} className={`pill ${by === f.id ? "accent" : ""}`} aria-current={by === f.id ? "page" : undefined}>
+                {f.label}
+              </Link>
+            ))}
+          </div>
+        )}
+        {rows.length === 0 && <div className="empty"><div className="big" aria-hidden="true">🛍️</div>{allRows.length ? "Nothing bought by them yet." : "Nothing bought yet."}</div>}
         {rows.length > 0 && (
           <div className="table-wrap">
             <table className="table">
@@ -83,7 +105,7 @@ export default async function PurchasesPage({ params, searchParams }: { params: 
                       {p.quantity > 1 ? `${p.quantity} × ` : ""}{p.item_title}{p.note && <div className="tiny muted">{p.note}</div>}
                       {canSeeTracking(p, user.id, manager) && <Tracking p={p} back={`/lists/${list.id}/purchases`} />}
                     </td>
-                    <td>{p.buyer_name}</td>
+                    <td>{p.buyer_user_id === user.id ? <strong>You</strong> : p.buyer_name}</td>
                     <td>{p.price_cents ? formatMoney(p.price_cents * p.quantity) : "—"}{p.store && <div className="tiny muted">{p.store}</div>}</td>
                     <td className="small"><When at={p.created_at} /></td>
                     <td className="small">{STATUS[p.status]}</td>

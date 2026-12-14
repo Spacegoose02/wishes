@@ -47,7 +47,10 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
       <section className="section">
         <div className="section-head">
           <h2 className="m0">Still to buy</h2>
-          {todoTotal > 0 && <span className="muted small">About {formatMoney(todoTotal)}</span>}
+          <div className="row gap-8">
+            {todoTotal > 0 && <span className="muted small">About {formatMoney(todoTotal)}</span>}
+            {todo.length > 0 && <Link href="/purchases/print?sheet=shopping" className="btn small ghost">🖨️ Print</Link>}
+          </div>
         </div>
         <div className="card">
           {todo.length === 0 && <div className="empty"><div className="big" aria-hidden="true">🎀</div>Nothing claimed. Tap &quot;I&apos;ll get it&quot; on a family list to plan a gift.</div>}
@@ -124,7 +127,11 @@ export default async function MyShoppingPage({ searchParams }: { searchParams: S
         <section id="closet" className="section">
           <div className="section-head">
             <h2 className="m0">🎁 Gift closet</h2>
-            <span className="muted small">{closetSummary(closet)}</span>
+            <div className="row gap-8">
+              <span className="muted small">{closetSummary(closet)}</span>
+              {closet.some((r) => r.stage === "bought") && <Link href="/purchases/print?sheet=arrivals" className="btn small ghost">🖨️ Arrival checklist</Link>}
+              <Link href="/purchases/print?sheet=bought" className="btn small ghost">🖨️ Print</Link>
+            </div>
           </div>
           <div className="card">
             <p className="small muted m0 mb-6">Only you see this. Move each gift along, and jot down where you hid it so you can find it on the day.</p>

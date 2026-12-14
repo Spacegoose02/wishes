@@ -14,7 +14,10 @@ import { SubmitButton } from "./SubmitButton";
 // Only ever rendered for shoppers (never for the person the wish is for).
 
 function Status({ it }: { it: ShopItem }) {
-  if (it.state === "bought") return <span className="pill good">✅ Bought</span>;
+  if (it.state === "bought") {
+    if (it.mine_qty > 0) return <span className="pill good">✅ You bought this{it.bought_by.length ? ` (with ${it.bought_by.join(" & ")})` : ""}</span>;
+    return <span className="pill">✅ Bought by {it.bought_by.length ? it.bought_by.join(" & ") : "someone else"}</span>;
+  }
   if (it.state === "mine") return <span className="pill accent">🎀 You&apos;re getting this</span>;
   if (it.state === "taken") return <span className="pill">🎀 {it.claimed_name ?? "Someone"} is getting this</span>;
   return null;

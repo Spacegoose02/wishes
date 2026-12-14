@@ -45,6 +45,27 @@ describe("who can use the shopping views", () => {
     set(t.item(l.id, "Old").id, "archived_at = 1");
     expect(v.shopItems(b, l).map((i) => i.title)).toEqual(["Keep"]);
   });
+
+  it("splits bought wishes into mine and other people's", () => {
+    const [kid, dad, mom, gran] = ["sbkid", "sbdad", "sbmom", "sbgran"].map(t.user);
+    t.family("SBFam", kid, dad, mom, gran);
+    const l = t.list(t.profileOf(kid));
+    const buy = (title: string, ...who: [number, string][]) => {
+      const it = t.item(l.id, title);
+      set(it.id, "purchased = 1");
+      for (const [uid, name] of who) t.db.run("INSERT INTO purchases (item_id, list_id, item_title, buyer_user_id, buyer_name) VALUES (?, ?, ?, ?, ?)", it.id, l.id, title, uid, name);
+    };
+    buy("Mine", [dad.id, "sbdad"]);
+    buy("Theirs", [mom.id, "sbmom"], [gran.id, "sbgran"]);
+    buy("Both", [dad.id, "sbdad"], [mom.id, "sbmom"]);
+    const items = v.shopItems(dad, l);
+    const by = (title: string) => items.find((i) => i.title === title)!;
+    expect(items.filter(v.boughtByMe).map((i) => i.title).sort()).toEqual(["Both", "Mine"]);
+    expect(items.filter(v.boughtByOthers).map((i) => i.title)).toEqual(["Theirs"]);
+    expect(by("Theirs").bought_by.sort()).toEqual(["sbgran", "sbmom"]);
+    expect(by("Both")).toMatchObject({ mine_qty: 1, bought_by: ["sbmom"], bought_qty: 2 });
+    expect(by("Mine").bought_by).toEqual([]);
+  });
 });
 
 const fake = (o: Partial<Views.ShopItem>) => ({

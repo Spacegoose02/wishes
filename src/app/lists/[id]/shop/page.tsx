@@ -5,7 +5,7 @@ import { getUser, requireUser } from "@/lib/auth";
 import { getList, isRecipient, listAccess } from "@/lib/access";
 import { daysUntil, formatMoney } from "@/lib/format";
 import { budgetLeft, claimedFor, toBuy } from "@/lib/shopping";
-import { byBudget, byPriority, byStore, canShop, PRICE_BANDS, shopItems, shoppingOrder, type BandId, type ShopItem } from "@/lib/shopviews";
+import { byBudget, byPriority, byStore, boughtByMe, boughtByOthers, canShop, PRICE_BANDS, shopItems, shoppingOrder, type BandId, type ShopItem } from "@/lib/shopviews";
 import { claimItem } from "../../../actions/items";
 import { Avatar } from "@/components/Avatar";
 import { BuyNudge } from "@/components/BuyNudge";
@@ -76,7 +76,8 @@ export default async function ShopListPage({ params, searchParams }: { params: P
       { key: "open", label: "Still available", items: shoppingOrder(open) },
       { key: "mine", label: "You're getting", items: shoppingOrder(mine) },
       { key: "taken", label: "Someone else is getting", items: shoppingOrder(items.filter((i) => i.state === "taken")) },
-      { key: "bought", label: "Already bought", items: shoppingOrder(items.filter((i) => i.state === "bought")) },
+      { key: "bought-me", label: "You bought", items: shoppingOrder(items.filter(boughtByMe)) },
+      { key: "bought", label: "Bought by others", items: shoppingOrder(items.filter(boughtByOthers)) },
     ];
     body = sections.filter((s) => s.items.length).map((s) => (
       s.key === "taken" || s.key === "bought" ? (
@@ -171,6 +172,7 @@ export default async function ShopListPage({ params, searchParams }: { params: P
         <div className="row gap-6">
           <Link href={`/lists/${list.id}`} className="btn small ghost">← Full list</Link>
           <Link href="/purchases/claims" className="btn small secondary">🎀 My claims</Link>
+          <Link href={`/lists/${list.id}/print?view=shop`} className="btn small ghost">🖨️ Print</Link>
         </div>
       </div>
       <nav className="view-tabs mt-12" aria-label="Shopping views">
