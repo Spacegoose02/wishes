@@ -163,6 +163,11 @@ export type ClaimRow = {
   for_avatar: string;
   status: "tobuy" | "bought" | "arrived" | "wrapped" | "given";
   pending: boolean;
+  // Shipping and hiding details for a bought gift (empty while it's still to buy).
+  tracking: string;
+  carrier: string;
+  expected_at: string | null;
+  hiding_spot: string;
   // A shared wish: the kids it's for, its own list's person first.
   people?: Sharer[];
 };
@@ -196,6 +201,10 @@ export function myClaims(user: User, now = new Date()): ClaimRow[] {
     for_avatar: r.for_avatar,
     status: "tobuy",
     pending: false,
+    tracking: "",
+    carrier: "",
+    expected_at: null,
+    hiding_spot: "",
     people: r.people,
   }));
   const yearStart = Math.floor(Date.UTC(now.getFullYear(), 0, 1) / 1000);
@@ -203,7 +212,7 @@ export function myClaims(user: User, now = new Date()): ClaimRow[] {
     `SELECT pu.item_id, pu.id AS purchase_id, pu.list_id, pu.item_title AS title, COALESCE(i.url, '') AS url,
             COALESCE(i.image_url, '') AS image_url, pu.price_cents, pu.quantity, pu.store, l.title AS list_title,
             l.emoji AS list_emoji, l.event_date, p.id AS for_profile_id, p.name AS for_name, p.avatar AS for_avatar,
-            pu.stage AS status, pu.status AS pstatus
+            pu.stage AS status, pu.status AS pstatus, pu.tracking, pu.carrier, pu.expected_at, pu.hiding_spot
      FROM purchases pu JOIN lists l ON l.id = pu.list_id JOIN profiles p ON p.id = l.profile_id
      LEFT JOIN items i ON i.id = pu.item_id
      WHERE pu.buyer_user_id = ? AND pu.status != 'rejected' AND NOT (p.is_primary = 1 AND p.user_id = ?)
