@@ -4,6 +4,7 @@ import { daysUntil, formatMoney } from "@/lib/format";
 import { claimShares, myClaims, type ClaimRow } from "@/lib/shopviews";
 import { shareWord, type Share } from "@/lib/split";
 import { STAGES } from "@/lib/giftstage";
+import type { SheetId } from "@/lib/printsheets";
 import { claimItem } from "../../actions/items";
 import { recordPurchase, saveGiftStage } from "../../actions/purchases";
 import { Avatar } from "@/components/Avatar";
@@ -24,6 +25,9 @@ const FILTERS = [
 ] as const;
 
 const STATUS = { tobuy: { icon: "🛒", label: "To buy" }, ...Object.fromEntries(STAGES.map((s) => [s.id, s])) } as Record<ClaimRow["status"], { icon: string; label: string }>;
+
+// The print sheet that matches each filter: bought gifts are the ones waiting to arrive.
+const PRINT_SHEET: Record<(typeof FILTERS)[number]["id"], SheetId> = { "": "shopping", tobuy: "shopping", bought: "arrivals", arrived: "bought", wrapped: "bought", given: "bought" };
 
 function nextStage(st: ClaimRow["status"]) {
   const i = STAGES.findIndex((s) => s.id === st);
@@ -48,7 +52,10 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
       <Flash searchParams={searchParams} />
       <div className="section-head">
         <h1 className="m0">🎀 My claims</h1>
-        {toBuyCents > 0 && <span className="muted small">About {formatMoney(toBuyCents)} still to buy</span>}
+        <div className="row gap-8">
+          {toBuyCents > 0 && <span className="muted small">About {formatMoney(toBuyCents)} still to buy</span>}
+          {rows.length > 0 && <Link href={`/purchases/print?sheet=${PRINT_SHEET[show]}`} className="btn small ghost">🖨️ Print</Link>}
+        </div>
       </div>
       <ShoppingTabs current="/purchases/claims" />
       <p className="small muted">Everything you said you&apos;d get, on every list. Only you see this.</p>

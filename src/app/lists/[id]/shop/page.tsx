@@ -171,6 +171,7 @@ export default async function ShopListPage({ params, searchParams }: { params: P
         <div className="row gap-6">
           <Link href={`/lists/${list.id}`} className="btn small ghost">← Full list</Link>
           <Link href="/purchases/claims" className="btn small secondary">🎀 My claims</Link>
+          <Link href={`/lists/${list.id}/print?view=shop`} className="btn small ghost">🖨️ Print</Link>
         </div>
       </div>
       <nav className="view-tabs mt-12" aria-label="Shopping views">
