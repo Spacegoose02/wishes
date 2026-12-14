@@ -125,12 +125,38 @@ describe("across lists", () => {
     // Mom's own grown-up list isn't one she can shop.
     expect(v.comparableLists(mom).some((l) => l.profile_is_primary && l.owner_user_id === mom.id)).toBe(false);
   });
+
+  it("groups all of a household's kids for comparing, one list each", () => {
+    const [mom, other] = ["gmom", "gother"].map(t.user);
+    t.family("GFam", mom, other);
+    const leo = t.list(t.profileOf(mom, "Leo"), { occasion: "Christmas" });
+    const mia = t.list(t.profileOf(mom, "Mia"), { occasion: "Christmas" });
+    const avaP = t.profileOf(mom, "Ava");
+    const ava = t.list(avaP, { occasion: "Christmas" });
+    // Ava's birthday list is the same kid again, so it stays out of the first group.
+    t.list(avaP, { occasion: "Birthday" });
+    t.list(t.profileOf(other), { occasion: "Christmas" });
+    const group = v.defaultGroup(v.comparableLists(other));
+    expect(group.map((l) => l.id).sort()).toEqual([leo.id, mia.id, ava.id].sort());
+    // The person a list is for never gets it to compare.
+    expect(v.comparableLists(t.user("gnobody")).length).toBe(0);
+  });
+
+  it("says which other kids a shared wish is also for", () => {
+    const side = (id: number, name: string, items: number[]) => ({ list: { id, profile_name: name }, items: items.map((i) => ({ id: i })) });
+    const m = v.alsoOn([side(1, "Leo", [10, 11]), side(2, "Mia", [10, 12]), side(3, "Ava", [10, 11, 13])]);
+    expect([...m.keys()].sort()).toEqual([10, 11]);
+    expect(m.get(10)!.get(1)).toEqual(["Mia", "Ava"]);
+    expect(m.get(11)!.get(3)).toEqual(["Leo"]);
+    expect(m.get(11)!.has(2)).toBe(false);
+  });
 });
 
 describe("going back to a shopping view", () => {
   it("only allows the shopping pages", () => {
     expect(safeBack("/lists/12/shop?view=store")).toBe("/lists/12/shop?view=store");
     expect(safeBack("/purchases/compare?a=1&b=2")).toBe("/purchases/compare?a=1&b=2");
+    expect(safeBack("/purchases/compare?l=1&l=2&l=3")).toBe("/purchases/compare?l=1&l=2&l=3");
     expect(safeBack("/purchases/planner")).toBe("/purchases/planner");
     for (const bad of ["//evil.com", "https://evil.com/lists/1/shop", "/lists/1", "/purchases/../admin", "/lists/1/shop#x", "/purchases?x=<"]) {
       expect(safeBack(bad)).toBeUndefined();
