@@ -18,6 +18,9 @@ export type ShopItem = Item & {
   people?: SharePerson[];
   state: ShopState;
   bought_qty: number;
+  // How many of those this shopper bought, and who else bought the rest.
+  mine_qty: number;
+  bought_by: string[];
   // The wish lives on a sibling's list and is shared into this one.
   from?: number;
 };
@@ -43,12 +46,19 @@ export function shopItems(user: User, list: ListWithOwner): ShopItem[] {
   const items = [...own, ...shared];
   const shares = sharePeople(items.map((i) => i.id));
   const ids = items.map((i) => i.id);
-  const bought = new Map<number, number>();
+  const bought = new Map<number, { qty: number; mine: number; others: string[] }>();
   if (ids.length) {
-    for (const r of all<{ item_id: number; qty: number }>(
-      `SELECT item_id, SUM(quantity) AS qty FROM purchases WHERE item_id IN (${ids.map(() => "?").join(",")}) AND status != 'rejected' GROUP BY item_id`,
+    for (const r of all<{ item_id: number; buyer_user_id: number | null; buyer_name: string; qty: number }>(
+      `SELECT item_id, buyer_user_id, buyer_name, SUM(quantity) AS qty FROM purchases
+       WHERE item_id IN (${ids.map(() => "?").join(",")}) AND status != 'rejected' GROUP BY item_id, buyer_user_id, buyer_name`,
       ...ids,
-    )) bought.set(r.item_id, r.qty);
+    )) {
+      const b = bought.get(r.item_id) ?? { qty: 0, mine: 0, others: [] };
+      b.qty += r.qty;
+      if (r.buyer_user_id === user.id) b.mine += r.qty;
+      else if (!b.others.includes(r.buyer_name || "Someone")) b.others.push(r.buyer_name || "Someone");
+      bought.set(r.item_id, b);
+    }
   }
   return items
     .filter((i) => !isForUser(shares.get(i.id), user.id))
@@ -56,10 +66,16 @@ export function shopItems(user: User, list: ListWithOwner): ShopItem[] {
       ...i,
       people: shares.get(i.id),
       state: shopState(i, user.id),
-      bought_qty: bought.get(i.id) ?? 0,
+      bought_qty: bought.get(i.id)?.qty ?? 0,
+      mine_qty: bought.get(i.id)?.mine ?? 0,
+      bought_by: bought.get(i.id)?.others ?? [],
       from: i.list_id === list.id ? undefined : list.id,
     }));
 }
+
+// Bought wishes split by who paid: the shopper's own gifts, and everyone else's.
+export const boughtByMe = (i: Pick<ShopItem, "state" | "mine_qty">) => i.state === "bought" && i.mine_qty > 0;
+export const boughtByOthers = (i: Pick<ShopItem, "state" | "mine_qty">) => i.state === "bought" && i.mine_qty === 0;
 
 // Shopping mode: what's still up for grabs first (most wanted at the top), then what you're
 // getting, then what others are getting, then what's already bought.
@@ -163,6 +179,11 @@ export type ClaimRow = {
   for_avatar: string;
   status: "tobuy" | "bought" | "arrived" | "wrapped" | "given";
   pending: boolean;
+  // Shipping and hiding details for a bought gift (empty while it's still to buy).
+  tracking: string;
+  carrier: string;
+  expected_at: string | null;
+  hiding_spot: string;
   // A shared wish: the kids it's for, its own list's person first.
   people?: Sharer[];
 };
@@ -196,6 +217,10 @@ export function myClaims(user: User, now = new Date()): ClaimRow[] {
     for_avatar: r.for_avatar,
     status: "tobuy",
     pending: false,
+    tracking: "",
+    carrier: "",
+    expected_at: null,
+    hiding_spot: "",
     people: r.people,
   }));
   const yearStart = Math.floor(Date.UTC(now.getFullYear(), 0, 1) / 1000);
@@ -203,7 +228,7 @@ export function myClaims(user: User, now = new Date()): ClaimRow[] {
     `SELECT pu.item_id, pu.id AS purchase_id, pu.list_id, pu.item_title AS title, COALESCE(i.url, '') AS url,
             COALESCE(i.image_url, '') AS image_url, pu.price_cents, pu.quantity, pu.store, l.title AS list_title,
             l.emoji AS list_emoji, l.event_date, p.id AS for_profile_id, p.name AS for_name, p.avatar AS for_avatar,
-            pu.stage AS status, pu.status AS pstatus
+            pu.stage AS status, pu.status AS pstatus, pu.tracking, pu.carrier, pu.expected_at, pu.hiding_spot
      FROM purchases pu JOIN lists l ON l.id = pu.list_id JOIN profiles p ON p.id = l.profile_id
      LEFT JOIN items i ON i.id = pu.item_id
      WHERE pu.buyer_user_id = ? AND pu.status != 'rejected' AND NOT (p.is_primary = 1 AND p.user_id = ?)

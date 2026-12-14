@@ -240,6 +240,9 @@ export default async function ListPage({ params, searchParams }: { params: Param
     if (status === "available") return !it.claimed_by && !it.purchased;
     if (status === "claimed") return !!it.claimed_by && !it.purchased;
     if (status === "bought") return !!it.purchased;
+    // Split bought wishes by who paid, so a shopper can find their own gifts apart from everyone else's.
+    if (status === "bought-me") return (byItem.get(it.id) ?? []).some((p) => p.buyer_user_id === user.id);
+    if (status === "bought-others") return (byItem.get(it.id) ?? []).some((p) => p.buyer_user_id !== user.id);
     return true;
   });
   const cmp: Record<keyof typeof SORTS, (a: Item, b: Item) => number> = {
@@ -407,7 +410,9 @@ export default async function ListPage({ params, searchParams }: { params: Param
               <option value="">Any status</option>
               <option value="available">Still available</option>
               <option value="claimed">Someone&apos;s getting it</option>
-              <option value="bought">Already bought</option>
+              <option value="bought">Already bought (by anyone)</option>
+              <option value="bought-me">Bought by me</option>
+              <option value="bought-others">Bought by others</option>
             </select>
           )}
           <input name="max" type="number" min={0} step="any" inputMode="decimal" defaultValue={maxPrice || ""} placeholder={`Max ${currencySymbol()}`} aria-label="Max price" />
