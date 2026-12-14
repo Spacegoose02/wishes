@@ -234,35 +234,43 @@ export function GooseBust({ u, scarf = true }: { u: string; scarf?: boolean }) {
   const fur = `url(#${u}fur)`;
   return (
     <g strokeLinejoin="round" strokeLinecap="round">
-      {/* plump shoulders & body */}
-      <ellipse cx="50" cy="105" rx="40" ry="23" fill={`url(#${u}furv)`} />
-      <path d="M18 99 C24 89 35 86 42 90" fill="none" stroke="#ffffff" strokeWidth="2.2" opacity="0.45" />
-      {/* neck, chest & rounded head */}
+      {/* plump shoulders & chest */}
+      <path d="M22 108 C22 87 33 77 50 77 C67 77 78 87 78 108 Z" fill={`url(#${u}furv)`} />
+      <path d="M33 108 C34 93 41 85 50 85 C59 85 66 93 67 108 Z" fill="#ffffff" opacity="0.35" />
+      {/* short neck & chin shadow */}
+      <rect x="41" y="65" width="18" height="16" rx="6" fill={`url(#${u}furv)`} />
+      <ellipse cx="50" cy="70" rx="14" ry="4.5" fill="#2c3554" opacity="0.12" />
+
+      {/* chubby rounded goose head */}
       <path
-        d="M29 108 C29 93 37 83 41 73 C43 65 36 57 36 43 C36 27 46 18 58 18 C70 18 78 27 78 39 C78 49 71 55 68 61 C65 68 69 76 75 83 C81 90 80 100 78 108 Z"
+        d="M50 22 C66 22 77 32 78 46 C79 58 70 69 50 69 C30 69 21 58 22 46 C23 32 34 22 50 22 Z"
         fill={fur}
       />
-      {/* soft wing/chest contour */}
-      <path d="M46 92 C52 96 60 96 66 92" fill="none" stroke="#a6b0c8" strokeWidth="1.8" opacity="0.35" />
-      {/* cute rounded head tuft */}
-      <path d="M53 19 C52 13.5 56 10.5 60 12 C58 14.5 58.5 17 59.5 19.5 Z" fill={fur} />
-      {/* soft beak */}
-      <path d="M72 35 C79 32 90 34 94 39.5 C90 44 79 45 73 43 Z" fill={`url(#${u}beak)`} />
-      <path d="M73 42.5 C80 44.5 88 43.5 92 41.5 C89 47.5 79 49.5 72.5 47 Z" fill="#df6e0b" />
-      <ellipse cx="82" cy="36.5" rx="3.2" ry="1.1" fill="#ffffff" opacity="0.55" />
-      <circle cx="80" cy="37.5" r="0.9" fill="#7a3b06" opacity="0.65" />
-      {/* expressive eye, brow & airbrushed blush */}
-      <BigEye u={u} cx={62} cy={33.5} r={5.6} />
-      <path d="M56 25.5 Q61 22.8 66.5 25" fill="none" stroke="#8a92a8" strokeWidth="1.8" />
-      <Blush u={u} cx={62.5} cy={44} rx={6.2} ry={4.2} />
+      <ellipse cx="50" cy="27" rx="14" ry="3.5" fill="#ffffff" opacity="0.35" />
+      {/* cute centered head tuft */}
+      <path d="M45 23 C43.5 16.5 48 13.5 50 18.5 C52 13 56.5 15 55 23 Z" fill={fur} />
+
+      {/* expressive front-facing eyes & blush */}
+      <BigEye u={u} cx={38.5} cy={44.5} r={5.8} warm />
+      <BigEye u={u} cx={61.5} cy={44.5} r={5.8} warm />
+      <Blush u={u} cx={29.5} cy={55} rx={6.4} ry={4.2} />
+      <Blush u={u} cx={70.5} cy={55} rx={6.4} ry={4.2} />
+
+      {/* centered rounded orange bill */}
+      <path
+        d="M39.5 53.5 C39.5 48.5 45.5 46 50 46 C54.5 46 60.5 48.5 60.5 53.5 C60.5 57.5 55.5 59.8 50 59.8 C44.5 59.8 39.5 57.5 39.5 53.5 Z"
+        fill={`url(#${u}beak)`}
+      />
+      <path d="M42.5 54 Q50 57.6 57.5 54" fill="none" stroke="#b85305" strokeWidth="1.5" />
+      <ellipse cx="47.5" cy="49.5" rx="2.6" ry="1" fill="#ffffff" opacity="0.55" />
+
       {scarf && (
         <g>
-          {/* soft scarf shadow */}
-          <path d="M35 66 C44 72 58 72 70 64 L71 73 C59 80 43 80 34 75 Z" fill="#1e1a2e" opacity="0.12" />
-          <path d="M34 62 C43 68 57 68 69 60 L71 70 C59 78 43 78 33 72 Z" fill="#4f9dff" />
-          <path d="M41 66.8 L40.5 75.5 M49 68.2 L49 76.8 M57 67.5 L58 76" stroke="#ffd23f" strokeWidth="2.6" />
-          <path d="M40 71 L34 92 L43 93.5 L47 73 Z" fill="#3b82ea" />
-          <path d="M38.5 81 L36.5 88.5" stroke="#ffd23f" strokeWidth="2.4" />
+          <path d="M35 72 Q50 79 65 72 L66 80 Q50 87 34 80 Z" fill="#1e1a2e" opacity="0.1" />
+          <path d="M35 69 Q50 76 65 69 L66 78 Q50 85 34 78 Z" fill="#4f9dff" />
+          <path d="M42 72.5 L41.5 80.5 M50 74 L50 82 M58 72.5 L58.5 80.5" stroke="#ffd23f" strokeWidth="2.4" />
+          <path d="M39 76 L34 95 L43 96 L46 78 Z" fill="#3b82ea" />
+          <path d="M38 85 L36.5 91.5" stroke="#ffd23f" strokeWidth="2.2" />
         </g>
       )}
     </g>
