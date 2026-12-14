@@ -85,105 +85,104 @@ export function rollAvatar(rand: () => number = Math.random, golden = false): st
 }
 
 // Where hats sit (head-top centre) for each species.
-const ANCHOR = { raccoon: { x: 50, top: 22 }, goose: { x: 57, top: 20 } };
+const ANCHOR = { raccoon: { x: 50, top: 21 }, goose: { x: 58, top: 19 } };
 
 function Accessory({ u, id, species }: { u: string; id: string; species: Species }) {
   const a = ANCHOR[species];
   const r = species === "raccoon";
   switch (id) {
     case "party":
-      return <PartyHat u={u} x={a.x + (r ? 2 : 0)} top={a.top + 3} tilt={r ? -12 : 8} scale={r ? 1 : 0.85} />;
+      return <PartyHat u={u} x={a.x + (r ? 2 : 0)} top={a.top + 2} tilt={r ? -12 : 8} scale={r ? 1 : 0.85} />;
     case "crown":
       return (
         <g transform={`translate(${a.x} ${a.top + 3}) rotate(${r ? -6 : 6}) scale(${r ? 1 : 0.85})`} strokeLinejoin="round">
-          <path d="M-16 0 L-18 -18 L-9 -9 L0 -22 L9 -9 L18 -18 L16 0 Q0 4 -16 0 Z" fill={`url(#${u}gold)`} stroke={INK} strokeWidth="2" />
-          <path d="M-16 -4 Q0 0 16 -4" fill="none" stroke="#e89a00" strokeWidth="1.4" />
-          <circle cy="-22" r="2.6" fill="#ff5470" stroke={INK} strokeWidth="1" />
-          <circle cx="-18" cy="-18" r="2" fill="#4f9dff" stroke={INK} strokeWidth="1" />
-          <circle cx="18" cy="-18" r="2" fill="#4f9dff" stroke={INK} strokeWidth="1" />
-          <ellipse cy="-6.5" rx="2.6" ry="3.2" fill="#3ccf6e" stroke={INK} strokeWidth="1" />
-          <path d="M-12 -12 L-11 -4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
+          <path d="M-16 0 L-18 -18 L-9 -9 L0 -22 L9 -9 L18 -18 L16 0 Q0 4 -16 0 Z" fill={`url(#${u}gold)`} />
+          <path d="M-16 -4 Q0 0 16 -4" fill="none" stroke="#e58c00" strokeWidth="1.6" />
+          <circle cy="-22" r="2.8" fill="#ff5470" />
+          <circle cx="-18" cy="-18" r="2.2" fill="#4f9dff" />
+          <circle cx="18" cy="-18" r="2.2" fill="#4f9dff" />
+          <ellipse cy="-6.5" rx="2.8" ry="3.4" fill="#3ccf6e" />
+          <path d="M-12 -12 L-11 -4" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
         </g>
       );
     case "wizard":
       return (
         <g transform={`translate(${a.x} ${a.top + 4}) rotate(${r ? -8 : 8}) scale(${r ? 1 : 0.85})`} strokeLinejoin="round" strokeLinecap="round">
-          <ellipse rx="24" ry="5.5" fill="#4b32b8" stroke={INK} strokeWidth="2" />
-          <path d="M-13 -1 C-10 -14 -2 -24 6 -30 C10 -32 16 -30 18 -26 C12 -27 8 -24 8 -18 C9 -10 11 -5 13 -1 Q0 2 -13 -1 Z" fill="#6d4cf0" stroke={INK} strokeWidth="2" />
-          <path d="M-12.5 -3 Q0 0 12.5 -3" fill="none" stroke="#ffd23f" strokeWidth="2.6" />
+          <ellipse rx="24" ry="5.5" fill="#472eb8" />
+          <path d="M-13 -1 C-10 -14 -2 -24 6 -30 C10 -32 16 -30 18 -26 C12 -27 8 -24 8 -18 C9 -10 11 -5 13 -1 Q0 2 -13 -1 Z" fill="#6f4ef5" />
+          <path d="M-12.5 -3 Q0 0 12.5 -3" fill="none" stroke="#ffd23f" strokeWidth="2.8" />
           <path d="M-2 -15 l1.6 3.4 3.7 .5 -2.7 2.6 .7 3.7 -3.3 -1.8 -3.3 1.8 .7 -3.7 -2.7 -2.6 3.7 -.5 z" fill="#ffd23f" />
-          <circle cx="5" cy="-22" r="1.3" fill="#fff" />
-          <circle cx="-7" cy="-7" r="1" fill="#fff" />
-          <circle cx="18" cy="-26" r="2.4" fill="#ffd23f" stroke={INK} strokeWidth="1" />
+          <circle cx="5" cy="-22" r="1.4" fill="#ffffff" />
+          <circle cx="-7" cy="-7" r="1.1" fill="#ffffff" />
+          <circle cx="18" cy="-26" r="2.6" fill="#ffd23f" />
         </g>
       );
     case "beanie":
       return (
         <g transform={`translate(${a.x} ${a.top + 6}) rotate(${r ? 0 : 8}) scale(${r ? 1 : 0.72})`} strokeLinejoin="round">
-          <path d="M-27 0 C-27 -20 -14 -28 0 -28 C14 -28 27 -20 27 0 Z" fill="#ef5a64" stroke={INK} strokeWidth="2" />
-          <path d="M-14 -4 C-13 -14 -9 -22 -4 -26 M0 -3 L0 -27 M14 -4 C13 -14 9 -22 4 -26" fill="none" stroke="#c63c48" strokeWidth="1.6" />
-          <rect x="-29" y="-4" width="58" height="10" rx="5" fill="#d8434f" stroke={INK} strokeWidth="2" />
-          {[-22, -14, -6, 2, 10, 18].map((x) => <path key={x} d={`M${x + 2} -2 L${x + 2} 4`} stroke="#b8323e" strokeWidth="1.4" />)}
-          <circle cy="-30" r="6" fill="#fff" stroke={INK} strokeWidth="1.6" />
-          <circle cx="-2" cy="-32" r="2" fill="#f0eef4" />
+          <path d="M-27 0 C-27 -20 -14 -28 0 -28 C14 -28 27 -20 27 0 Z" fill="#f05a68" />
+          <path d="M-14 -4 C-13 -14 -9 -22 -4 -26 M0 -3 L0 -27 M14 -4 C13 -14 9 -22 4 -26" fill="none" stroke="#c83d4a" strokeWidth="1.8" />
+          <rect x="-29" y="-4" width="58" height="10" rx="5" fill="#da4250" />
+          {[-22, -14, -6, 2, 10, 18].map((x) => <path key={x} d={`M${x + 2} -2 L${x + 2} 4`} stroke="#b52f3c" strokeWidth="1.5" />)}
+          <circle cy="-30" r="6.2" fill="#ffffff" />
+          <circle cx="-1.5" cy="-31.5" r="2.2" fill="#eef0f6" />
         </g>
       );
     case "glasses":
       return r ? (
         <g strokeLinejoin="round">
-          <path d="M45 50 Q50 47 55 50" fill="none" stroke={INK} strokeWidth="2.6" />
-          <path d="M22 45 L45 45 L44 54 C43 60 38 62 33 62 C27 62 23 59 22.5 54 Z" fill="#1e1a26" stroke={INK} strokeWidth="2" />
-          <path d="M78 45 L55 45 L56 54 C57 60 62 62 67 62 C73 62 77 59 77.5 54 Z" fill="#1e1a26" stroke={INK} strokeWidth="2" />
-          <path d="M14 47 L22 46 M86 47 L78 46" stroke={INK} strokeWidth="2.4" />
-          <path d="M26 48 L31 48 L27 55 Z M59 48 L64 48 L60 55 Z" fill="#fff" opacity="0.55" />
-          <path d="M23 45 L44 45" stroke="#6d6680" strokeWidth="1" />
+          <path d="M45 49.5 Q50 46.5 55 49.5" fill="none" stroke="#221e30" strokeWidth="2.6" />
+          <path d="M22 44.5 L45 44.5 L44 53.5 C43 59.5 38 61.5 33 61.5 C27 61.5 23 58.5 22.5 53.5 Z" fill="#1e1a2a" />
+          <path d="M78 44.5 L55 44.5 L56 53.5 C57 59.5 62 61.5 67 61.5 C73 61.5 77 58.5 77.5 53.5 Z" fill="#1e1a2a" />
+          <path d="M13 46.5 L22 45.5 M87 46.5 L78 45.5" stroke="#221e30" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M26 47.5 L31 47.5 L27 54.5 Z M59 47.5 L64 47.5 L60 54.5 Z" fill="#ffffff" opacity="0.55" />
+          <path d="M23 44.5 L44 44.5 M56 44.5 L77 44.5" stroke="#766f8c" strokeWidth="1.2" />
         </g>
       ) : (
         <g strokeLinejoin="round">
-          <path d="M54 28 L71 28 L70 35 C69 39 66 40.5 62.5 40.5 C58 40.5 55 38.5 54.5 35 Z" fill="#1e1a26" stroke={INK} strokeWidth="1.8" />
-          <path d="M54 30 L37 33" stroke={INK} strokeWidth="2.2" />
-          <path d="M57 30.5 L61 30.5 L58 36 Z" fill="#fff" opacity="0.55" />
+          <path d="M54 28.5 L71 28.5 L70 35.5 C69 39.5 66 41 62.5 41 C58 41 55 39 54.5 35.5 Z" fill="#1e1a2a" />
+          <path d="M54 30.5 L37 33.5" stroke="#221e30" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M57 31 L61 31 L58 36.5 Z" fill="#ffffff" opacity="0.55" />
         </g>
       );
     case "headphones":
       return r ? (
         <g strokeLinejoin="round">
-          <path d="M14 50 C12 22 30 12 50 12 C70 12 88 22 86 50" fill="none" stroke={INK} strokeWidth="7" strokeLinecap="round" />
-          <path d="M14 50 C12 22 30 12 50 12 C70 12 88 22 86 50" fill="none" stroke="#5b5566" strokeWidth="4" strokeLinecap="round" />
-          <rect x="5" y="40" width="15" height="24" rx="7" fill="#ff5fa2" stroke={INK} strokeWidth="2" />
-          <rect x="80" y="40" width="15" height="24" rx="7" fill="#ff5fa2" stroke={INK} strokeWidth="2" />
-          <rect x="8" y="44" width="4" height="12" rx="2" fill="#fff" opacity="0.5" />
-          <rect x="83" y="44" width="4" height="12" rx="2" fill="#fff" opacity="0.5" />
+          <path d="M13 49 C11 21 30 11 50 11 C70 11 89 21 87 49" fill="none" stroke="#4d485c" strokeWidth="6" strokeLinecap="round" />
+          <path d="M13 49 C11 21 30 11 50 11 C70 11 89 21 87 49" fill="none" stroke="#756f8a" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
+          <rect x="4.5" y="39" width="15" height="24" rx="7.5" fill="#ff5fa2" />
+          <rect x="80.5" y="39" width="15" height="24" rx="7.5" fill="#ff5fa2" />
+          <rect x="8" y="43" width="4" height="12" rx="2" fill="#ffffff" opacity="0.55" />
+          <rect x="83.5" y="43" width="4" height="12" rx="2" fill="#ffffff" opacity="0.55" />
         </g>
       ) : (
         <g strokeLinejoin="round">
-          <path d="M40 36 C38 18 52 11 62 14 C70 17 74 23 73 29" fill="none" stroke={INK} strokeWidth="6.5" strokeLinecap="round" />
-          <path d="M40 36 C38 18 52 11 62 14 C70 17 74 23 73 29" fill="none" stroke="#5b5566" strokeWidth="3.6" strokeLinecap="round" />
-          <rect x="33" y="28" width="13" height="20" rx="6" fill="#ff5fa2" stroke={INK} strokeWidth="2" />
-          <rect x="36" y="31.5" width="3.4" height="10" rx="1.7" fill="#fff" opacity="0.5" />
+          <path d="M40 36 C38 18 52 11 62 14 C70 17 74 23 73 29" fill="none" stroke="#4d485c" strokeWidth="5.2" strokeLinecap="round" />
+          <rect x="33" y="28" width="13" height="20" rx="6.5" fill="#ff5fa2" />
+          <rect x="36" y="31.5" width="3.4" height="10" rx="1.7" fill="#ffffff" opacity="0.55" />
         </g>
       );
     case "bowtie": {
-      const y = r ? 87 : 68;
+      const [x, y] = r ? [50, 86] : [54, 68];
       return (
-        <g transform={`translate(50 ${y})`} strokeLinejoin="round">
-          <path d="M-3 -2 L-14 -8 C-17 -4 -17 4 -14 8 L-3 2 Z" fill="#ef5a64" stroke={INK} strokeWidth="1.8" />
-          <path d="M3 -2 L14 -8 C17 -4 17 4 14 8 L3 2 Z" fill="#ef5a64" stroke={INK} strokeWidth="1.8" />
-          <circle cx="-9" cy="-2" r="1.3" fill="#fff" opacity="0.8" />
-          <circle cx="10" cy="2" r="1.3" fill="#fff" opacity="0.8" />
-          <rect x="-3.6" y="-3.6" width="7.2" height="7.2" rx="2" fill="#d8434f" stroke={INK} strokeWidth="1.8" />
+        <g transform={`translate(${x} ${y})`} strokeLinejoin="round">
+          <path d="M-3 -2 L-14 -8 C-17 -4 -17 4 -14 8 L-3 2 Z" fill="#f05a68" />
+          <path d="M3 -2 L14 -8 C17 -4 17 4 14 8 L3 2 Z" fill="#f05a68" />
+          <circle cx="-9" cy="-2" r="1.4" fill="#ffffff" opacity="0.8" />
+          <circle cx="10" cy="2" r="1.4" fill="#ffffff" opacity="0.8" />
+          <rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx="2.4" fill="#d84250" />
         </g>
       );
     }
     case "flower": {
-      const [x, y] = r ? [80, 26] : [44, 24];
+      const [x, y] = r ? [79, 23] : [45, 22];
       return (
         <g transform={`translate(${x} ${y})`}>
           {[0, 72, 144, 216, 288].map((d) => (
-            <ellipse key={d} cy="-5.2" rx="3.8" ry="5.2" fill="#ff8fc7" stroke={INK} strokeWidth="1.2" transform={`rotate(${d})`} />
+            <ellipse key={d} cy="-5.2" rx="3.9" ry="5.3" fill="#ff8fc7" transform={`rotate(${d})`} />
           ))}
-          <circle r="3.4" fill="#ffd23f" stroke={INK} strokeWidth="1.2" />
-          <circle cx="-1" cy="-1" r="1" fill="#fff" opacity="0.8" />
+          <circle r="3.6" fill="#ffd23f" />
+          <circle cx="-1" cy="-1" r="1.1" fill="#ffffff" opacity="0.8" />
         </g>
       );
     }
@@ -199,12 +198,12 @@ function SpaceGoose({ u }: { u: string }) {
       <circle cx="50" cy="50" r="50" fill={`url(#${u}space)`} />
       <ellipse cx="30" cy="30" rx="40" ry="18" fill="#d946ef" opacity="0.14" transform="rotate(-25 30 30)" />
       {stars.map(([x, y, s], i) => (
-        <path key={i} d={`M${x} ${y - s * 2.4} Q${x} ${y} ${x + s * 2.4} ${y} Q${x} ${y} ${x} ${y + s * 2.4} Q${x} ${y} ${x - s * 2.4} ${y} Q${x} ${y} ${x} ${y - s * 2.4} Z`} fill={i % 2 ? "#fff" : "#ffe680"} />
+        <path key={i} d={`M${x} ${y - s * 2.4} Q${x} ${y} ${x + s * 2.4} ${y} Q${x} ${y} ${x} ${y + s * 2.4} Q${x} ${y} ${x - s * 2.4} ${y} Q${x} ${y} ${x} ${y - s * 2.4} Z`} fill={i % 2 ? "#ffffff" : "#ffe680"} />
       ))}
-      <circle cx="84" cy="82" r="9" fill={`url(#${u}planet)`} stroke={INK} strokeWidth="1.4" />
-      <ellipse cx="84" cy="82" rx="16" ry="4" fill="none" stroke="#ffd23f" strokeWidth="2" transform="rotate(-20 84 82)" />
+      <circle cx="84" cy="82" r="9" fill={`url(#${u}planet)`} />
+      <ellipse cx="84" cy="82" rx="16" ry="4" fill="none" stroke="#ffd23f" strokeWidth="2.2" transform="rotate(-20 84 82)" />
       <GooseBust u={u} scarf={false} />
-      <rect x="35" y="82" width="30" height="12" rx="4" fill="#cfd8ea" stroke={INK} strokeWidth="1.8" />
+      <rect x="35" y="82" width="30" height="12" rx="4.5" fill="#d5def0" />
       <circle cx="42" cy="88" r="2.2" fill="#ff5470" />
       <circle cx="50" cy="88" r="2.2" fill="#3dffb8" />
       <circle cx="58" cy="88" r="2.2" fill="#ffd23f" />
@@ -215,13 +214,12 @@ function SpaceGoose({ u }: { u: string }) {
 function Helmet() {
   return (
     <g>
-      <circle cx="59" cy="35" r="28" fill="#bfe6ff" fillOpacity="0.22" stroke="#ffffff" strokeWidth="4.5" />
-      <circle cx="59" cy="35" r="28" fill="none" stroke={INK} strokeWidth="1.4" />
-      <circle cx="59" cy="35" r="25.6" fill="none" stroke="#5ad1ff" strokeWidth="1.2" opacity="0.8" />
-      <path d="M44 22 Q52 13 62 13" stroke="#fff" strokeWidth="3.2" fill="none" opacity="0.85" strokeLinecap="round" />
-      <path d="M78 22 Q80 26 81 30" stroke="#fff" strokeWidth="2" fill="none" opacity="0.6" strokeLinecap="round" />
+      <circle cx="59" cy="35" r="28" fill="#bfe6ff" fillOpacity="0.2" stroke="#ffffff" strokeWidth="4" />
+      <circle cx="59" cy="35" r="25.8" fill="none" stroke="#5ad1ff" strokeWidth="1.4" opacity="0.8" />
+      <path d="M44 22 Q52 13 62 13" stroke="#ffffff" strokeWidth="3.2" fill="none" opacity="0.85" strokeLinecap="round" />
+      <path d="M78 22 Q80 26 81 30" stroke="#ffffff" strokeWidth="2" fill="none" opacity="0.6" strokeLinecap="round" />
       <path d="M59 7 L59 0" stroke="#cfd8ea" strokeWidth="2.4" />
-      <circle cx="59" cy="-1" r="3" fill="#ff5470" stroke={INK} strokeWidth="1.2" />
+      <circle cx="59" cy="-1" r="3.2" fill="#ff5470" />
     </g>
   );
 }
@@ -259,7 +257,7 @@ export function Avatar({ id, size = 40, title, className }: { id: string; size?:
   const label = title ?? avatarLabel(id);
   if (id === GIFT_RACCOON) {
     return (
-      <svg className={className ?? "avatar-agent"} width={size} height={size} viewBox="4 -10 92 98" role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
+      <svg className={className ?? "avatar-agent"} width={size} height={size} viewBox="4 -13 92 101" role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
         <BaxterArt u={u} />
       </svg>
     );
