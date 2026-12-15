@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { daysUntil, formatMoney } from "@/lib/format";
 import { claimShares, myClaims, type ClaimRow } from "@/lib/shopviews";
+import { coParents, kidShares, kidTotals, kidsClaims, managedKids, type KidClaim } from "@/lib/coparents";
 import { shareWord, type Share } from "@/lib/split";
 import { STAGES } from "@/lib/giftstage";
 import type { SheetId } from "@/lib/printsheets";
@@ -13,7 +14,7 @@ import { Flash, type SP } from "@/components/Flash";
 import { ShoppingTabs } from "@/components/ShoppingTabs";
 import { SubmitButton } from "@/components/SubmitButton";
 
-export const metadata = { title: "My claims" };
+export const metadata = { title: "Claims" };
 
 const FILTERS = [
   { id: "", label: "Everything" },
@@ -39,35 +40,61 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
   const user = await requireUser();
   const sp = await searchParams;
   const show = FILTERS.some((f) => f.id === sp.show) ? (sp.show as ClaimRow["status"]) : "";
-  const back = `/purchases/claims${show ? `?show=${show}` : ""}`;
-  const rows = myClaims(user);
+  // Co-parents see their kids as one household: every claim and purchase on the kids' lists, by anyone.
+  const kids = managedKids(user.id);
+  const family = sp.who === "kids" && kids.length > 0;
+  const qs = (o: { who?: string; show?: string }) => {
+    const q = new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
+    return `/purchases/claims${q ? `?${q}` : ""}`;
+  };
+  const whoParam = family ? "kids" : "";
+  const back = qs({ who: whoParam, show });
+  const rows: (ClaimRow & Partial<Pick<KidClaim, "buyer_id" | "buyer_name">>)[] = family ? kidsClaims(user, kids) : myClaims(user);
   const shown = show ? rows.filter((r) => r.status === show) : rows;
   // A shared wish shows under each kid it's for, with their share of the cost.
-  const byPerson = new Map<number, (ClaimRow & { share: Share })[]>();
-  for (const r of shown) for (const share of claimShares(r)) byPerson.set(share.profile_id, [...(byPerson.get(share.profile_id) ?? []), { ...r, share }]);
+  const kidIds = new Set(kids.map((k) => k.id));
+  const byPerson = new Map<number, (ClaimRow & Partial<Pick<KidClaim, "buyer_id" | "buyer_name">> & { share: Share })[]>();
+  for (const r of shown) {
+    for (const share of family ? kidShares(r, kidIds) : claimShares(r)) byPerson.set(share.profile_id, [...(byPerson.get(share.profile_id) ?? []), { ...r, share }]);
+  }
+  const totals = family ? new Map(kidTotals(kids, shown as KidClaim[]).map((t) => [t.kid.id, t])) : undefined;
+  const partners = family ? coParents(user.id, kids) : [];
   const count = (id: string) => (id ? rows.filter((r) => r.status === id).length : rows.length);
   const toBuyCents = rows.filter((r) => r.status === "tobuy").reduce((s, r) => s + (r.price_cents ?? 0) * r.quantity, 0);
+  const whoName = (r: { buyer_id?: number | null; buyer_name?: string }) => (r.buyer_id === user.id ? "You" : r.buyer_name || "Someone");
   return (
     <div className="narrow-820">
       <Flash searchParams={searchParams} />
       <div className="section-head">
-        <h1 className="m0">🎀 My claims</h1>
+        <h1 className="m0">{family ? "👪 Our kids' claims" : "🎀 My claims"}</h1>
         <div className="row gap-8">
           {toBuyCents > 0 && <span className="muted small">About {formatMoney(toBuyCents)} still to buy</span>}
-          {rows.length > 0 && <Link href={`/purchases/print?sheet=${PRINT_SHEET[show]}`} className="btn small ghost">🖨️ Print</Link>}
+          {rows.length > 0 && !family && <Link href={`/purchases/print?sheet=${PRINT_SHEET[show]}`} className="btn small ghost">🖨️ Print</Link>}
         </div>
       </div>
       <ShoppingTabs current="/purchases/claims" />
-      <p className="small muted">Everything you said you&apos;d get, on every list. Only you see this.</p>
+      {kids.length > 0 && (
+        <div className="row gap-8 mt-8 items-center">
+          <nav className="seg" aria-label="Whose claims">
+            <Link href={qs({ show })} aria-current={!family ? "true" : undefined}>🎀 Mine</Link>
+            <Link href={qs({ who: "kids", show })} aria-current={family ? "true" : undefined}>👪 Our kids</Link>
+          </nav>
+        </div>
+      )}
+      <p className="small muted">
+        {family
+          ? <>Every claim and purchase on {kids.length > 1 ? `${kids.slice(0, -1).map((k) => k.name).join(", ")} and ${kids[kids.length - 1].name}` : kids[0].name}&apos;s lists, by anyone{partners.length ? <>, shared with {partners.map((p) => p.name).join(" & ")}</> : ""}. The kids never see this.</>
+          : <>Everything you said you&apos;d get, on every list. Only you see this.</>}
+      </p>
       <div className="row chips gap-6">
         {FILTERS.map((f) => (
-          <Link key={f.id} href={f.id ? `/purchases/claims?show=${f.id}` : "/purchases/claims"} className={`pill ${show === f.id ? "accent" : ""}`} aria-current={show === f.id ? "page" : undefined}>
+          <Link key={f.id} href={qs({ who: whoParam, show: f.id })} className={`pill ${show === f.id ? "accent" : ""}`} aria-current={show === f.id ? "page" : undefined}>
             {f.label} ({count(f.id)})
           </Link>
         ))}
       </div>
       {shown.length === 0 && (
-        <div className="card empty mt-12"><div className="big" aria-hidden="true">🎀</div>{rows.length ? "Nothing here right now." : <>No claims yet. Open a <Link href="/shared">family list</Link> and tap &quot;I&apos;ll get it&quot;.</>}</div>
+        <div className="card empty mt-12"><div className="big" aria-hidden="true">🎀</div>{rows.length ? "Nothing here right now." : family ? "Nobody has claimed anything on the kids' lists yet." : <>No claims yet. Open a <Link href="/shared">family list</Link> and tap &quot;I&apos;ll get it&quot;.</>}</div>
       )}
       {[...byPerson.values()].map((list) => {
         const who = list[0].share;
@@ -78,12 +105,21 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
               <h2 className="m0 row gap-8"><Avatar id={who.avatar} size={28} /> {who.name}</h2>
               <span className="muted small">{list.length} {list.length === 1 ? "gift" : "gifts"}{cents ? ` · ${formatMoney(cents)}` : ""}</span>
             </div>
+            {totals?.get(who.profile_id) && (
+              <div className="row chips gap-6 mb-6">
+                {totals.get(who.profile_id)!.by.map((b) => (
+                  <span key={`${b.id ?? b.name}`} className={`pill${b.id === user.id ? " accent" : ""}`} title={`${formatMoney(b.spent_cents)} bought · ${formatMoney(b.planned_cents)} claimed, not bought yet`}>
+                    {b.parent ? "👪" : "🎁"} {whoName({ buyer_id: b.id, buyer_name: b.name })} {formatMoney(b.spent_cents + b.planned_cents)}
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="card">
               {list.map((r) => {
                 const days = daysUntil(r.event_date);
                 const st = STATUS[r.status];
                 const next = nextStage(r.status);
-                const others = r.share.of > 1 ? claimShares(r).filter((x) => x.profile_id !== who.profile_id).map((x) => x.name) : [];
+                const others = r.share.of > 1 ? (family ? kidShares(r, kidIds) : claimShares(r)).filter((x) => x.profile_id !== who.profile_id).map((x) => x.name) : [];
                 return (
                   <div key={`${r.key}-${who.profile_id}`} className="notice items-center">
                     <div className="shop-thumb small-thumb">{r.image_url ? <img src={r.image_url} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <span aria-hidden="true">🎁</span>}</div>
@@ -94,6 +130,7 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
                       </div>
                       <div className="tiny muted">
                         <span className={`pill${r.status === "tobuy" ? " accent" : r.status === "given" ? " good" : ""}`}>{st.icon} {st.label}</span>{" "}
+                        {family && <span className="pill">🎀 {whoName(r)}</span>}{" "}
                         {others.length > 0 && <span className="pill shared" title="One gift for all of them, so the cost is split evenly in each person's total.">👫 Shared with {others.join(" & ")}</span>}{" "}
                         {r.pending && "waiting for review · "}
                         {r.item_id ? <Link href={`/lists/${r.list_id}#item-${r.item_id}`}>{r.list_emoji} {r.list_title}</Link> : <>{r.list_emoji} {r.list_title}</>}
@@ -110,7 +147,7 @@ export default async function MyClaimsPage({ searchParams }: { searchParams: SP 
                       <strong className="no-break">{r.price_cents ? formatMoney(r.price_cents * r.quantity) : ""}</strong>
                     )}
                     <div className="shop-actions">
-                      {r.status === "tobuy" && r.item_id ? (
+                      {family && r.buyer_id !== user.id ? null : r.status === "tobuy" && r.item_id ? (
                         <>
                           <form action={recordPurchase}>
                             <input type="hidden" name="item_id" value={r.item_id} />
