@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
 import { budgetPeople, budgetsFor } from "@/lib/shopping";
-import { giftPlan } from "@/lib/shopviews";
+import { giftPlan, type PlanRow } from "@/lib/shopviews";
+import { coParents, kidTotals, kidsClaims, managedKids } from "@/lib/coparents";
 import { shareWord } from "@/lib/split";
 import { saveBudget } from "../../actions/purchases";
 import { Avatar } from "@/components/Avatar";
@@ -20,8 +21,33 @@ export default async function GiftPlannerPage({ searchParams }: { searchParams: 
   const user = await requireUser();
   const year = new Date().getFullYear();
   const people = budgetPeople(user.id);
-  const plan = giftPlan(user, year, people);
   const budgets = budgetsFor(user.id, year);
+  // Together: co-parents count as one for the kids they run, so both parents' gifts add up.
+  const sp = await searchParams;
+  const kids = managedKids(user.id);
+  const partners = coParents(user.id, kids);
+  const together = sp.who === "us" && kids.length > 0;
+  const kidTotalsList = together ? kidTotals(kids, kidsClaims(user, kids), year) : [];
+  const plan: (PlanRow & { others_cents?: number; others?: string[]; byParent?: string })[] = together
+    ? kidTotalsList.map((t) => {
+        const mine = budgets.filter((b) => b.profile_id === t.kid.id);
+        const all = mine.find((b) => !b.occasion);
+        const budget = all ? all.amount_cents : mine.length ? mine.reduce((sum, b) => sum + b.amount_cents, 0) : null;
+        const ours = t.by.filter((b) => b.parent);
+        const rest = t.by.filter((b) => !b.parent);
+        const spent = ours.reduce((sum, b) => sum + b.spent_cents, 0);
+        const plannedCents = ours.reduce((sum, b) => sum + b.planned_cents, 0);
+        const left = budget === null ? null : budget - spent - plannedCents;
+        return {
+          profile_id: t.kid.id, name: t.kid.name, avatar: t.kid.avatar, budget_cents: budget,
+          spent_cents: spent, planned_cents: plannedCents, left_cents: left, over: left !== null && left < 0,
+          gifts: ours.reduce((sum, b) => sum + b.gifts, 0), planned: [],
+          byParent: ours.map((b) => `${b.id === user.id ? "You" : b.name} ${formatMoney(b.spent_cents + b.planned_cents)}`).join(" · "),
+          others_cents: rest.reduce((sum, b) => sum + b.spent_cents + b.planned_cents, 0),
+          others: rest.map((b) => `${b.name} ${formatMoney(b.spent_cents + b.planned_cents)}`),
+        };
+      })
+    : giftPlan(user, year, people);
   const occasionBudgets = budgets.filter((b) => b.occasion);
   const yearBudget = (id: number) => budgets.find((b) => b.profile_id === id && !b.occasion);
   const sum = (f: (r: (typeof plan)[number]) => number) => plan.reduce((s, r) => s + f(r), 0);
@@ -35,6 +61,12 @@ export default async function GiftPlannerPage({ searchParams }: { searchParams: 
       <Flash searchParams={searchParams} />
       <div className="section-head"><h1 className="m0">🧮 Gift planner {year}</h1></div>
       <ShoppingTabs current="/purchases/planner" />
+      {kids.length > 0 && (
+        <nav className="seg mt-8" aria-label="Whose gifts">
+          <Link href="/purchases/planner" aria-current={!together ? "true" : undefined}>🙋 Just me</Link>
+          <Link href="/purchases/planner?who=us" aria-current={together ? "true" : undefined}>👪 Together{partners.length ? ` with ${partners.map((p) => p.name).join(" & ")}` : ""}</Link>
+        </nav>
+      )}
 
       <div className="card mt-12 planner-total">
         <div className="stat"><span className="tiny muted">Spent</span><strong>{formatMoney(totalSpent)}</strong></div>
@@ -44,7 +76,14 @@ export default async function GiftPlannerPage({ searchParams }: { searchParams: 
           <div className="stat"><span className="tiny muted">Budgets</span><strong className={totalLeft < 0 ? "text-bad" : ""}>{totalLeft < 0 ? `${formatMoney(-totalLeft)} over` : `${formatMoney(totalLeft)} left`}</strong><span className="tiny muted">of {formatMoney(totalBudget)}</span></div>
         )}
       </div>
-      <p className="tiny muted">&quot;Left&quot; counts what you&apos;ve claimed as already spent, so you can see where you&apos;ll land. A shared wish is split evenly between the kids it&apos;s for. Only you see this.</p>
+      <p className="tiny muted">
+        {together
+          ? <>Everything you and {partners.length ? partners.map((p) => p.name).join(" & ") : "the kids' other parent"} bought or claimed for the kids this year, as one total. &quot;Left&quot; uses your budget. Gifts from everyone else are listed under each kid. The kids never see this.</>
+          : <>&quot;Left&quot; counts what you&apos;ve claimed as already spent, so you can see where you&apos;ll land. A shared wish is split evenly between the kids it&apos;s for. Only you see this.</>}
+      </p>
+      {together && partners.length === 0 && (
+        <p className="small notice">Nobody else runs these lists with you yet. Add your partner as a co-owner on each kid&apos;s list (Edit → Co-owners) to count their gifts here.</p>
+      )}
 
       <section className="section">
         {plan.length === 0 && <div className="card empty"><div className="big" aria-hidden="true">🧮</div>Join a family to plan gifts for them.</div>}
@@ -71,6 +110,9 @@ export default async function GiftPlannerPage({ searchParams }: { searchParams: 
                 <div className="tiny muted mt-6">
                   {formatMoney(r.spent_cents)} spent · {formatMoney(r.planned_cents)} claimed · {r.gifts} {r.gifts === 1 ? "gift" : "gifts"}
                 </div>
+                {r.byParent && <div className="tiny muted mt-4">👪 {r.byParent}</div>}
+                {r.others && r.others.length > 0 && <div className="tiny muted mt-4">🎁 Also from others: {r.others.join(" · ")}{r.others.length > 1 ? ` (${formatMoney(r.others_cents ?? 0)})` : ""}</div>}
+                {together && r.gifts + (r.others?.length ?? 0) > 0 && <div className="tiny mt-4"><Link href="/purchases/claims?who=kids">See every claim →</Link></div>}
                 {r.planned.length > 0 && (
                   <details className="mt-6">
                     <summary className="small pointer">Still to buy ({r.planned.length})</summary>

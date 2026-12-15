@@ -1,18 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { PATH_HEADER, SESSION_COOKIE, SESSION_DAYS } from "@/lib/next";
+import { PATH_HEADER, SESSION_COOKIE } from "@/lib/next";
 
-// Tells pages which address was asked for, so a sign-in can return there afterwards, and
-// keeps the sign-in cookie alive while someone uses the app (the database decides whether
-// the sign-in itself is still good).
+// Tells pages which address was asked for, so a sign-in can return there afterwards.
+//
+// This never sets the sign-in cookie. A page that carries someone's cookie can be kept by a
+// cache in front of Wishes (Cloudflare, a proxy cache) and handed to the next person, who
+// then lands in the wrong account, or gets an old sign-in and is thrown out. The cookie is
+// only set when someone signs in, and pages are marked as never to be kept.
 export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set(PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
   const res = NextResponse.next({ request: { headers } });
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  // Sign-in pages set their own cookie, so they are left alone.
-  if (token && request.method === "GET" && !/^\/(auth|login|register|reset|forgot)(\/|$)/.test(request.nextUrl.pathname)) {
-    const secure = process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : request.headers.get("x-forwarded-proto") === "https";
-    res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: SESSION_DAYS * 86400 });
+  if (request.cookies.has(SESSION_COOKIE)) {
+    res.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
+    res.headers.set("CDN-Cache-Control", "no-store");
   }
   return res;
 }

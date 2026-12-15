@@ -294,7 +294,7 @@ export function giftPlan(user: User, year: number, people: { id: number; name: s
     .sort((a, b) => Number(!(a.gifts || a.budget_cents)) - Number(!(b.gifts || b.budget_cents)) || a.name.localeCompare(b.name));
 }
 
-// Compare siblings: lists the user can shop from, side by side.
+// Compare siblings: lists the user can shop from, side by side (two or more at once).
 export function comparableLists(user: User): ListWithOwner[] {
   const seen = new Set<number>();
   return [...myLists(user.id), ...sharedWithMe(user.id)].filter((l) => {
@@ -321,6 +321,43 @@ export function defaultPair(lists: ListWithOwner[]): [ListWithOwner, ListWithOwn
   }
   pairs.sort((x, y) => y[2] - x[2]);
   return pairs[0] ? [pairs[0][0], pairs[0][1]] : undefined;
+}
+
+// The most lists the compare page shows at once.
+export const MAX_COMPARE = 6;
+
+// A good first group: the best pair, plus the rest of that household's kids (one list each),
+// preferring the same occasion, then the same event date.
+export function defaultGroup(lists: ListWithOwner[]): ListWithOwner[] {
+  const pair = defaultPair(lists);
+  if (!pair) return [];
+  const [a] = pair;
+  if (a.owner_user_id !== pair[1].owner_user_id) return pair;
+  const score = (l: ListWithOwner) =>
+    (a.occasion && l.occasion.toLowerCase() === a.occasion.toLowerCase() ? 2 : 0) + (a.event_date && l.event_date === a.event_date ? 1 : 0);
+  const group = [...pair];
+  const people = new Set(group.map((l) => l.profile_id));
+  const rest = lists.filter((l) => l.owner_user_id === a.owner_user_id && !people.has(l.profile_id)).sort((x, y) => score(y) - score(x));
+  for (const l of rest) {
+    if (group.length >= MAX_COMPARE) break;
+    if (people.has(l.profile_id)) continue;
+    people.add(l.profile_id);
+    group.push(l);
+  }
+  return group;
+}
+
+// Wishes that show on more than one of the compared lists (shared wishes): for each one,
+// the other people it's also for, so each column can say who else it covers.
+export function alsoOn(sides: { list: Pick<ListWithOwner, "id" | "profile_name">; items: Pick<ShopItem, "id">[] }[]): Map<number, Map<number, string[]>> {
+  const where = new Map<number, number[]>();
+  sides.forEach((s, i) => s.items.forEach((it) => where.set(it.id, [...(where.get(it.id) ?? []), i])));
+  const out = new Map<number, Map<number, string[]>>();
+  for (const [itemId, at] of where) {
+    if (at.length < 2) continue;
+    out.set(itemId, new Map(at.map((i) => [sides[i].list.id, at.filter((j) => j !== i).map((j) => sides[j].list.profile_name)])));
+  }
+  return out;
 }
 
 export type SideStats = {
