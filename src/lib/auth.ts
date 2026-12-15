@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { get, run, tx } from "./db";
 import { randomToken, sha256 } from "./crypto";
 import type { User } from "./types";
-import { nextQuery, PATH_HEADER, SESSION_COOKIE, SESSION_DAYS } from "./next";
+import { nextQuery, PATH_HEADER, SESSION_COOKIE, SESSION_COOKIE_DAYS, SESSION_DAYS } from "./next";
 
 const COOKIE = SESSION_COOKIE;
 
@@ -24,7 +24,7 @@ export async function createSession(userId: number, pending2fa = false) {
     sameSite: "lax",
     secure: await isSecure(),
     path: "/",
-    maxAge: pending2fa ? 600 : SESSION_DAYS * 86400,
+    maxAge: pending2fa ? 600 : SESSION_COOKIE_DAYS * 86400,
   });
 }
 
