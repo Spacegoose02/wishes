@@ -6,6 +6,10 @@ export const PATH_HEADER = "x-wishes-path";
 // The sign-in cookie, and how long a sign-in lasts after the last visit.
 export const SESSION_COOKIE = "wishes_session";
 export const SESSION_DAYS = 30;
+// How long the browser keeps the cookie. The database decides whether the sign-in is still
+// good (30 days from the last visit), so the cookie just has to outlast that. 400 days is the
+// most browsers allow.
+export const SESSION_COOKIE_DAYS = 400;
 
 export function safeNext(raw: unknown): string {
   if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return "/";
