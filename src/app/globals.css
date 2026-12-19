@@ -419,6 +419,8 @@ details.buy { border-top: 1px dashed var(--border); padding-top: 10px; }
 .grid > .card:nth-child(3), .items > .card:nth-child(3) { animation-delay: 80ms; }
 .grid > .card:nth-child(4), .items > .card:nth-child(4) { animation-delay: 120ms; }
 .grid > .card:nth-child(n + 5), .items > .card:nth-child(n + 5) { animation-delay: 160ms; }
+/* Only the first screenful rises in: animating hundreds of cards at once stalls phones. */
+.grid > .card:nth-child(n + 13), .items > .card:nth-child(n + 13), .board-tile:nth-child(n + 25) { animation: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .list-card:hover { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 14px 32px rgba(0, 0, 0, 0.1); }
 .btn { transition: filter 0.12s ease, transform 0.08s ease, background-color 0.15s ease; }

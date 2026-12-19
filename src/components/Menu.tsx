@@ -1,9 +1,11 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // A small "⋯" menu built on <details>, closed by Escape or a click elsewhere.
+// Its items are only built the first time it opens, so a long list of wishes stays quick.
 export function Menu({ label, children }: { label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     const close = (e: Event) => {
       const el = ref.current;
@@ -21,9 +23,9 @@ export function Menu({ label, children }: { label: string; children: React.React
     };
   }, []);
   return (
-    <details ref={ref} className="menu">
+    <details ref={ref} className="menu" onToggle={(e) => { if (e.currentTarget.open) setShown(true); }}>
       <summary className="btn small ghost" aria-label={label} title={label}>⋯</summary>
-      <div className="menu-pop">{children}</div>
+      {shown ? <div className="menu-pop">{children}</div> : null}
     </details>
   );
 }
