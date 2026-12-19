@@ -291,6 +291,10 @@ details.card[open] > summary { margin-bottom: 14px; }
 .filters input[name="q"] { flex: 2 1 180px; }
 .filters select, .filters input[name="max"] { flex: 1 1 140px; width: auto; }
 .filters input[name="max"] { max-width: 110px; }
+.search-all input[name="q"] { flex: 1 1 200px; }
+.search-hit { grid-template-columns: auto 1fr; color: inherit; text-decoration: none; }
+.search-hit:hover .item-title, .search-hit:focus-visible .item-title { text-decoration: underline; }
+.clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .chips { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
 .chips .pill { white-space: nowrap; padding: 4px 12px; }
 .chips a.pill:hover { text-decoration: none; }

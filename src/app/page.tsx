@@ -9,6 +9,7 @@ import { sleepsLabel, upcomingEvents } from "@/lib/countdown";
 import { monthsAgo, sizeSummary, sizesStale } from "@/lib/profile";
 import { confirmSizes } from "./actions/account";
 import { SubmitButton } from "@/components/SubmitButton";
+import { SearchAll } from "@/components/SearchAll";
 
 export const metadata = { title: "My lists" };
 
@@ -73,6 +74,8 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
           </div>
         </div>
       )}
+
+      {lists.length > 0 && <SearchAll />}
 
       {lists.some((l) => l.owner_user_id !== user.id) && (
         <section className="section">
