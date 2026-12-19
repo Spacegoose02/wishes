@@ -30,6 +30,7 @@ import { Avatar } from "@/components/Avatar";
 import { Flash, type SP } from "@/components/Flash";
 import { ClaimButton } from "@/components/ClaimButton";
 import { Menu } from "@/components/Menu";
+import { LazyDetails } from "@/components/LazyDetails";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking } from "@/components/Tracking";
 import { canSeeTracking } from "@/lib/tracking";
@@ -605,8 +606,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
                       </form>
                     )}
                     {showClaims && remaining > 0 && !it.needs_approval && !isFund(it.kind) && (
-                      <details className="buy full bought-form">
-                        <summary className="small pointer fw-700 text-accent">🛍️ I bought this</summary>
+                      <LazyDetails className="buy full bought-form" summaryClassName="small pointer fw-700 text-accent" summary="🛍️ I bought this">
                         <form action={recordPurchase} className="form-grid mt-10">
                           <Hidden item={it.id} from={from} />
                           {it.quantity > 1 && <label>How many?<input name="quantity" type="number" min={1} max={remaining} defaultValue={remaining} /></label>}
@@ -616,15 +616,14 @@ export default async function ListPage({ params, searchParams }: { params: Param
                           <SubmitButton className="btn small">Save purchase</SubmitButton>
                           {list.review_purchases && !manage ? <p className="tiny muted full m0">A list manager will confirm this purchase.</p> : null}
                         </form>
-                      </details>
+                      </LazyDetails>
                     )}
                     {showClaims && it.price_cents && !it.needs_approval && (!it.purchased || pledges.some((x) => x.item_id === it.id)) ? (
                       <GroupGift item={it} pledges={pledges.filter((x) => x.item_id === it.id)} userId={user.id} from={from} />
                     ) : null}
                     {/* Shown to the list's own person whether or not it was bought, so it can't give a gift away. */}
                     {it.url && it.price_cents && (mine || !it.purchased) && !it.needs_approval ? (
-                      <details className="full">
-                        <summary className="small muted pointer">🎯 {watches.has(it.id) ? `Watching for ${formatMoney(watches.get(it.id))} or less` : "Watch the price"}</summary>
+                      <LazyDetails className="full" summaryClassName="small muted pointer" summary={`🎯 ${watches.has(it.id) ? `Watching for ${formatMoney(watches.get(it.id))} or less` : "Watch the price"}`}>
                         <form action={watchPrice} className="row mt-8 items-end">
                           <Hidden item={it.id} from={from} />
                           <label className="grow min-180">Tell me when it&apos;s at or below
@@ -633,14 +632,13 @@ export default async function ListPage({ params, searchParams }: { params: Param
                           <SubmitButton className="btn small secondary">{watches.has(it.id) ? "Update" : "Watch"}</SubmitButton>
                           {watches.has(it.id) && <SubmitButton className="btn small ghost" name="stop" value="1">Stop</SubmitButton>}
                         </form>
-                      </details>
+                      </LazyDetails>
                     ) : null}
                     {!it.surprise && !it.needs_approval ? (
                       <Questions item={it} qs={questions.get(it.id) ?? []} listId={it.list_id} canAnswer={manage} canAsk={!mine && !manage} from={from} />
                     ) : null}
                     {manage && (
-                      <details className="full">
-                        <summary className="small muted pointer">Edit</summary>
+                      <LazyDetails className="full" summaryClassName="small muted pointer" summary="Edit">
                         <div className="mt-10">
                           <ItemForm
                             action={updateItem}
@@ -669,7 +667,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
                             </form>
                           )}
                         </div>
-                      </details>
+                      </LazyDetails>
                     )}
                   </div>
                 );
