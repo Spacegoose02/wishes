@@ -534,6 +534,17 @@ const MIGRATIONS: string[] = [
   `,
   // 40: purchases saved twice by a second tap on "Mark bought"
   DROP_REPEAT_PURCHASES,
+  // 41: several shoppers each getting some of a wish that asks for more than one
+  `
+  CREATE TABLE claim_shares (
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT '',
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    PRIMARY KEY (item_id, user_id)
+  );
+  `,
 ];
 
 function open(): DatabaseSync {

@@ -17,7 +17,7 @@ import type { Item, Purchase } from "@/lib/types";
 import { watchesFor } from "@/lib/watches";
 import { seeList } from "@/lib/fresh";
 import { questionsForList, openQuestions, MAX_QUESTION, type Question } from "@/lib/questions";
-import { addItem, importWishes, answerAboutItem, askAboutItem, removeQuestion, addSurprise, removeSurprise, suggestItem, withdrawSuggestedItem, approveWish, archiveItem, bulkAddItems, watchPrice, autofill, readScreenshot, claimItem, compareStores, deleteItem, moveItem, refreshItem, toggleMustHave, updateItem } from "../../actions/items";
+import { addItem, importWishes, answerAboutItem, askAboutItem, removeQuestion, addSurprise, removeSurprise, suggestItem, withdrawSuggestedItem, approveWish, archiveItem, bulkAddItems, watchPrice, autofill, readScreenshot, claimItem, splitClaim, compareStores, deleteItem, moveItem, refreshItem, toggleMustHave, updateItem } from "../../actions/items";
 import { compareRank, MAX_MUST_HAVES } from "@/lib/wishes";
 import { isPendingSuggestion, mySuggestion } from "@/lib/suggest";
 import { isFund, kindInfo } from "@/lib/kinds";
@@ -36,6 +36,7 @@ import { Tracking } from "@/components/Tracking";
 import { canSeeTracking } from "@/lib/tracking";
 import { Confetti } from "@/components/Confetti";
 import { BuyNudge, StoreLink } from "@/components/BuyNudge";
+import { canSplit, openQty, shareLine, sharesFor } from "@/lib/claimshares";
 
 type Params = Promise<{ id: string }>;
 
@@ -231,6 +232,8 @@ export default async function ListPage({ params, searchParams }: { params: Param
   const unanswered = owner ? openQuestions(list.id) : 0;
   const byItem = new Map<number, Purchase[]>();
   for (const p of purchases) if (p.item_id) byItem.set(p.item_id, [...(byItem.get(p.item_id) ?? []), p]);
+  // Wishes for more than one, split between shoppers ("I'll get some").
+  const splits = sharesFor(allItems.filter((it) => it.quantity > 1).map((it) => it.id));
 
   let items = allItems.filter((it) => {
     if (q && !`${it.title} ${it.store} ${it.notes} ${it.color} ${it.variant}`.toLowerCase().includes(q)) return false;
@@ -492,6 +495,10 @@ export default async function ListPage({ params, searchParams }: { params: Param
                 const ps = byItem.get(it.id) ?? [];
                 const boughtQty = ps.reduce((s, p) => s + p.quantity, 0);
                 const remaining = Math.max(0, it.quantity - boughtQty);
+                const split = showClaims ? splits.get(it.id) ?? [] : [];
+                const myShare = split.find((x) => x.user_id === user.id)?.quantity ?? 0;
+                const splitOpen = openQty(it, undefined, split, boughtQty);
+                const othersShare = split.some((x) => x.user_id !== user.id);
                 const offers = offersByItem.get(it.id) ?? [];
                 const cheaper = it.price_cents ? offers.find((o) => o.price_cents < it.price_cents! * 0.97) : undefined;
                 const details = [it.variant, it.color && `Color: ${it.color}`, it.size && `Size: ${it.size}`].filter(Boolean);
@@ -548,6 +555,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
                           {claimed && !it.purchased && <div>🎀 {claimedByMe ? "You're getting this" : `${it.claimed_name ?? "Someone"} is getting this`}</div>}
                         </div>
                       )}
+                      {split.length > 0 && !it.purchased && <p className="small m0 mt-6 fw-700 text-good">🧩 {shareLine(split, user.id, splitOpen)}</p>}
                       {it.created_by_guest && manage && <p className="tiny muted m0 mt-4">Added by {it.created_by_guest}</p>}
                       {offers.length > 0 && (
                         <div className="offers">
@@ -566,7 +574,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
                       {manage && it.needs_approval ? (
                         <form action={approveWish}><Hidden item={it.id} from={from} /><SubmitButton className="btn small">✔ Approve</SubmitButton></form>
                       ) : null}
-                      {!it.needs_approval && !isFund(it.kind) && ((showClaims && !it.claimed_by) || (claimedByMe && boughtQty === 0)) && !it.purchased && (
+                      {!it.needs_approval && !isFund(it.kind) && ((showClaims && !it.claimed_by && !othersShare) || (claimedByMe && boughtQty === 0)) && !it.purchased && (
                         <ClaimButton itemId={it.id} claimed={claimedByMe} action={claimItem} from={from} />
                       )}
                       {manage && (
@@ -603,6 +611,17 @@ export default async function ListPage({ params, searchParams }: { params: Param
                         <Hidden item={it.id} from={from} />
                         <input type="hidden" name="note" value="Got it myself" />
                         <SubmitButton className="btn small ghost">✔ I got this myself</SubmitButton>
+                      </form>
+                    )}
+                    {showClaims && canSplit(it) && (myShare > 0 || splitOpen > 0) && (
+                      <form action={splitClaim} className="full inline-form split-form">
+                        <Hidden item={it.id} from={from} />
+                        <label className="small fw-700">🧩 {myShare ? "I'm getting" : "I'll get some:"}{" "}
+                          <input name="quantity" type="number" min={0} max={myShare + splitOpen} defaultValue={myShare || 1} style={{ width: 64 }} aria-label={`How many of ${it.title} you'll get`} />
+                          {" "}of {it.quantity}
+                        </label>
+                        <SubmitButton className="btn small ghost">{myShare ? "Update" : "Save"}</SubmitButton>
+                        {myShare > 0 && <span className="tiny muted">0 lets your share go</span>}
                       </form>
                     )}
                     {showClaims && remaining > 0 && !it.needs_approval && !isFund(it.kind) && (

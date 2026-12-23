@@ -22,6 +22,7 @@ import { guessCategory, validCategory } from "@/lib/categories";
 import { extractUrls, mapLimit } from "@/lib/links";
 import { storeFromHost } from "@/lib/scrape/stores";
 import { suggestWish, suggestionApproved, withdrawSuggestion } from "@/lib/suggest";
+import { setShare, sharesOf } from "@/lib/claimshares";
 
 const MAX_BULK_LINKS = 15;
 
@@ -112,7 +113,11 @@ export async function claimItem(form: FormData) {
     const msg = `${now?.claimed_name ?? item.claimed_name ?? "Someone"} just said they'll get ${item.title}, so it's taken. Pick another wish?`;
     backWithMsg(backTo(form, pageFor(form, item, list)), "error", msg, `#item-${item.id}`);
   };
+  if (action === "claim" && sharesOf(item.id).some((x) => x.user_id !== user.id)) {
+    backWithMsg(backTo(form, pageFor(form, item, list)), "error", `Others are each getting some of ${item.title}. Say how many you'll get instead.`, `#item-${item.id}`);
+  }
   if (action === "claim" && !item.claimed_by && !item.needs_approval) {
+    run("DELETE FROM claim_shares WHERE item_id = ? AND user_id = ?", item.id, user.id);
     const r = run(
       "UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ? AND claimed_by IS NULL",
       user.id, user.name, item.id,
@@ -127,6 +132,19 @@ export async function claimItem(form: FormData) {
   revalidatePath(pageFor(form, item, list));
   revalidatePath(`${pageFor(form, item, list)}/shop`);
   revalidatePath(backTo(form, pageFor(form, item, list)).split("?")[0]);
+}
+
+// "I'll get some": take part of a wish that asks for more than one. 0 lets the share go.
+export async function splitClaim(form: FormData) {
+  const item = get<Item>("SELECT * FROM items WHERE id = ?", n(form, "item_id"));
+  if (!item) redirect("/");
+  const { user, list } = await viewList(item.list_id);
+  noSpoil(item, user, list);
+  if (isForThem(user.id, item, list)) redirect(pageFor(form, item, list));
+  const r = setShare(item, user, n(form, "quantity"));
+  const page = backTo(form, pageFor(form, item, list));
+  if (!r.ok) backWithMsg(page, "error", r.error, `#item-${item.id}`);
+  backWithMsg(page, "ok", r.quantity ? `You're getting ${r.quantity} of ${item.title}` : "Let your share go", `#item-${item.id}`);
 }
 
 export async function refreshItem(form: FormData) {
