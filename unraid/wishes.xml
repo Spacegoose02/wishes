@@ -12,6 +12,7 @@
   <Config Name="Web UI Port" Target="3000" Default="3000" Mode="tcp" Description="Web interface port" Type="Port" Display="always" Required="true" Mask="false">3000</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/wishes" Mode="rw" Description="Database and settings" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/wishes</Config>
   <Config Name="App URL" Target="APP_URL" Default="" Mode="" Description="Public URL, e.g. https://wishes.example.com (needed for OIDC redirects)" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Time zone" Target="TZ" Default="America/New_York" Mode="" Description="Your time zone, so event days and countdowns switch over at your midnight" Type="Variable" Display="always" Required="false" Mask="false">America/New_York</Config>
   <Config Name="Allow sign-up" Target="ALLOW_SIGNUP" Default="true" Mode="" Description="Let anyone with the URL create an account (first user is always admin)" Type="Variable" Display="always" Required="false" Mask="false">true</Config>
   <Config Name="OIDC issuer" Target="OIDC_ISSUER" Default="" Mode="" Description="e.g. https://auth.example.com for Tinyauth, Authelia, Authentik, Pocket ID" Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="OIDC client ID" Target="OIDC_CLIENT_ID" Default="" Mode="" Description="" Type="Variable" Display="always" Required="false" Mask="false"></Config>

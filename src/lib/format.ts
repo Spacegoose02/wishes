@@ -93,3 +93,10 @@ export function daysUntil(date: string | null, now = Date.now()): number | undef
   if (isNaN(d.getTime())) return undefined;
   return Math.ceil((d.getTime() - now) / 86400000);
 }
+
+// Today's date (YYYY-MM-DD) in the server's own time zone (the container's TZ), not UTC, so an
+// event day still counts as today in the evening.
+export function localToday(now = Date.now()): string {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

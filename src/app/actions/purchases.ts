@@ -14,6 +14,7 @@ import { requireUser } from "@/lib/auth";
 import type { Item } from "@/lib/types";
 import { sharedListIds } from "@/lib/sharedwishes";
 import { cleanHidingSpot, validStage } from "@/lib/giftstage";
+import { shareBought, sharesOf } from "@/lib/claimshares";
 import { noSpoil, s, n, ownList, viewList, recomputePurchased, pageFor, isForThem, backTo, backWithMsg } from "./_shared";
 
 export async function recordPurchase(form: FormData) {
@@ -33,7 +34,8 @@ export async function recordPurchase(form: FormData) {
     item.id, list.id, item.title, user.id, user.name, qty, parseMoney(form.get("price")) ?? item.price_cents, s(form, "store") || item.store,
     s(form, "note").slice(0, 300), pending ? "pending" : "confirmed",
   );
-  if (!item.claimed_by && !self) run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ?", user.id, user.name, item.id);
+  if (!self) shareBought(item.id, user.id, qty);
+  if (!item.claimed_by && !self && !sharesOf(item.id).some((x) => x.user_id !== user.id)) run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ? AND claimed_by IS NULL", user.id, user.name, item.id);
   recomputePurchased(item.id);
   if (!self) award(user.id, "first_gift");
   if (pending) {

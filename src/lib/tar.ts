@@ -38,6 +38,18 @@ export function tarSize(entries: { size: number }[]): number {
   return entries.reduce((n, e) => n + BLOCK + Math.ceil(e.size / BLOCK) * BLOCK, 0) + 2 * BLOCK;
 }
 
+// Writes a tar straight to a file one entry at a time, so a big photo folder never has to fit in
+// memory all at once. `entries` can be a generator that reads each file only when it's reached.
+export function writeTarFile(fd: number, entries: Iterable<TarEntry>, write: (fd: number, b: Uint8Array) => void) {
+  for (const e of entries) {
+    write(fd, header(e.name, e.data.length, e.mtime ?? Date.now() / 1000));
+    write(fd, e.data);
+    const pad = Math.ceil(e.data.length / BLOCK) * BLOCK - e.data.length;
+    if (pad) write(fd, new Uint8Array(pad));
+  }
+  write(fd, new Uint8Array(2 * BLOCK));
+}
+
 export function makeTar(entries: TarEntry[]): Uint8Array {
   const out = new Uint8Array(tarSize(entries.map((e) => ({ size: e.data.length }))));
   let off = 0;

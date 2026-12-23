@@ -11,7 +11,7 @@ export type AiProvider = "none" | "anthropic" | "openai" | "gemini" | "meta" | "
 
 export const PROVIDERS: { id: AiProvider; label: string; defaultModel: string; defaultBaseUrl?: string; needsKey: boolean }[] = [
   { id: "none", label: "Off", defaultModel: "", needsKey: false },
-  { id: "anthropic", label: "Claude (Anthropic)", defaultModel: "claude-opus-5-5", needsKey: true },
+  { id: "anthropic", label: "Claude (Anthropic)", defaultModel: "claude-opus-5-6", needsKey: true },
   { id: "openai", label: "OpenAI", defaultModel: "gpt-5-mini", defaultBaseUrl: "https://api.openai.com/v1", needsKey: true },
   { id: "gemini", label: "Google Gemini", defaultModel: "gemini-2.5-flash", needsKey: true },
   { id: "meta", label: "Meta Llama API", defaultModel: "Llama-4-Maverick-17B-128E-Instruct-FP8", defaultBaseUrl: "https://api.llama.com/compat/v1", needsKey: true },
@@ -20,8 +20,10 @@ export const PROVIDERS: { id: AiProvider; label: string; defaultModel: string; d
 
 // Current Claude models for the Admin picker, with list prices per million tokens.
 export const CLAUDE_MODELS = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5 (best gift sense, default)", input: 4, output: 20, cacheRead: 0.2 },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (about half the price)", input: 2, output: 10, cacheRead: 0.2 },
+  { id: "claude-opus-5-6", label: "Claude Opus 5.6 (best gift sense, default)", input: 4, output: 20, cacheRead: 0.2 },
+  { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6 (about half the price)", input: 2, output: 10, cacheRead: 0.1 },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5 (previous Opus; works with zero data retention)", input: 4, output: 20, cacheRead: 0.2 },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (previous Sonnet)", input: 2, output: 10, cacheRead: 0.1 },
   { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 (cheapest, less thoughtful)", input: 0.1, output: 0.5, cacheRead: 0.01 },
 ] as const;
 const WEB_SEARCH_USD = 0.01;
@@ -155,7 +157,7 @@ export function friendlyError(e: unknown): string {
 
 // Single-shot Claude call. With a schema, the reply is guaranteed to be JSON matching it.
 async function claude(c: AiConfig, system: string, turns: ChatTurn[], schema?: Record<string, unknown>, signal?: AbortSignal): Promise<string> {
-  const response = await claudeClient(c.apiKey).beta.messages.create(
+  const ask = () => claudeClient(c.apiKey).beta.messages.create(
     {
       model: c.model,
       max_tokens: 16000,
@@ -167,6 +169,10 @@ async function claude(c: AiConfig, system: string, turns: ChatTurn[], schema?: R
     },
     { signal },
   );
+  let response = await ask();
+  // Newer models can give up on a strict schema (HTTP 200, no usable output); a second try usually works.
+  if ((response.stop_reason as string) === "schema_enforcement_failed") response = await ask();
+  if ((response.stop_reason as string) === "schema_enforcement_failed") throw new AiError("Claude couldn't put that answer in the right shape. Try again.");
   if (response.stop_reason === "refusal") throw new AiError("Claude declined this request.");
   return response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
 }
@@ -203,7 +209,7 @@ export async function describeImage(instruction: string, image: ImageInput, sche
   const dataUrl = "data:" + image.mime + ";base64," + image.base64;
   switch (c.provider) {
     case "anthropic": {
-      const response = await claudeClient(c.apiKey).beta.messages.create(
+      const ask = () => claudeClient(c.apiKey).beta.messages.create(
         {
           model: c.model,
           max_tokens: 4000,
@@ -214,6 +220,9 @@ export async function describeImage(instruction: string, image: ImageInput, sche
         },
         { signal },
       );
+      let response = await ask();
+      if ((response.stop_reason as string) === "schema_enforcement_failed") response = await ask();
+      if ((response.stop_reason as string) === "schema_enforcement_failed") throw new AiError("Claude couldn't read that picture. Try again.");
       if (response.stop_reason === "refusal") throw new AiError("Claude couldn't read that picture.");
       return response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     }

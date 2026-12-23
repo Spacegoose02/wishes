@@ -85,8 +85,9 @@ export function restoreWish(itemId: number) {
 export function peopleBuying(item: Pick<Item, "id" | "claimed_by">): number[] {
   const rows = all<{ user_id: number }>(
     `SELECT user_id FROM pledges WHERE item_id = ?
-     UNION SELECT buyer_user_id FROM purchases WHERE item_id = ? AND buyer_user_id IS NOT NULL AND status != 'rejected'`,
-    item.id, item.id,
+     UNION SELECT buyer_user_id FROM purchases WHERE item_id = ? AND buyer_user_id IS NOT NULL AND status != 'rejected'
+     UNION SELECT user_id FROM claim_shares WHERE item_id = ?`,
+    item.id, item.id, item.id,
   ).map((r) => r.user_id);
   return [...new Set([...(item.claimed_by ? [item.claimed_by] : []), ...rows])];
 }

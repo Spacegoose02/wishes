@@ -3,13 +3,17 @@
 A small API so another app, such as **Den Duty**, can put things on a kid's wishlist. For example, a
 Helpdesk "Add to my wishlist" pick for clothes, shoes or a toy.
 
-It does two things only: list the kids a key can add for, and add a wish. It never shows who
-claimed or bought anything.
+A key with only **Add wishes** turned on (every key made before v1.13) does two things: list the kids
+it can add for, and add a wish. Keys can also **read lists** and **claim and mark bought**, which is
+what an AI assistant needs (see [mcp/README.md](../mcp/README.md)). Whatever a key can do, it sees
+only what its person sees in Wishes: nobody learns who is getting the wishes that are for them.
+
+A machine-readable description of every call is at `/api/v1/openapi.json` (no key needed).
 
 ## Keys
 
 1. In Wishes, open **Settings → Sign-in & 2FA → Connected apps**.
-2. Type a name (for example `Den Duty`) and press **Make a key**. Copy the key (`wsh_…`) right away:
+2. Type a name (for example `Den Duty`), tick what it can do, and press **Make a key**. Copy the key (`wsh_…`) right away:
    Wishes only shows it once and stores just a hash of it.
 3. Put it in the other app's settings, and send it on every call:
 
@@ -31,7 +35,20 @@ All responses are JSON. Errors look like `{ "error": "Something readable" }`.
 | 401 | Missing, wrong or revoked key |
 | 404 | No such kid or list for this key |
 | 409 | The kid has no list yet, or two kids share that name |
+| 403 | The key doesn't have the scope this call needs |
+| 409 | Also: someone else already claimed it, or it was already marked bought |
 | 413 | Body over 16 KB |
+| 429 | More than 120 calls in a minute from one key. Wait for `Retry-After` seconds |
+
+## Scopes
+
+| Scope | Lets a key |
+| --- | --- |
+| `add` | `GET /kids` and `POST /wishes` |
+| `read` | `GET /lists`, `GET /lists/{id}` and `GET /search` |
+| `shop` | Everything `read` does, plus `POST /wishes/{id}/claim` and `POST /wishes/{id}/bought` |
+
+`GET /kids` works with any key and says which scopes it has.
 
 ## GET /api/v1/kids
 
@@ -110,6 +127,46 @@ curl -X POST https://wishes.example.com/api/v1/wishes \
 
 `link` opens the wish in Wishes (for a grown-up who is signed in). Set `APP_URL` on the Wishes server
 so it uses the public address.
+
+## GET /api/v1/lists (read)
+
+Every list the key's person can see, upcoming events first. `role` is `mine` (the list is for them),
+`manager` (they run it, like a parent for a kid's list) or `shopper`.
+
+```json
+{ "lists": [ { "list_id": 7, "title": "Ava's birthday", "emoji": "🎂", "occasion": "Birthday", "event_date": "2026-12-04",
+  "for": { "profile_id": 2, "name": "Ava" }, "role": "manager", "wish_count": 12, "url": "https://wishes.example.com/lists/7" } ] }
+```
+
+## GET /api/v1/lists/{id} (read)
+
+The list (with `about`: age, likes, dislikes, sizes and gift notes) and its wishes. For shoppers and
+managers, each wish has a `claim`:
+
+```json
+{ "status": "claimed", "claimed_by": "Grandma", "bought": 0, "still_needed": 0, "shares": [] }
+```
+
+`status` is `open`, `claimed_by_you`, `claimed` or `bought`. On a wish that asks for more than one,
+`shares` lists who's getting how many and `still_needed` says how many nobody has taken. On the key
+person's own list there's no `claim` and no surprise gifts. Managers also see wishes still waiting
+for approval (`needs_approval: true`).
+
+## GET /api/v1/search?q=lego (read)
+
+Wishes matching the words on every list the person can see, each with `list_id`, `list_title`,
+`for`, and a `claim` unless the wish is for the person searching.
+
+## POST /api/v1/wishes/{id}/claim (shop)
+
+`{}` or `{ "action": "claim" }` says the key's person will get it; `{ "action": "unclaim" }` lets it go.
+On a wish that asks for more than one, `{ "quantity": 2 }` claims just two so others can get the rest
+(`0` lets that share go). Returns the wish with its new `claim`. 409 when someone else has it.
+
+## POST /api/v1/wishes/{id}/bought (shop)
+
+Marks it bought by the key's person. Optional `quantity`, `price_cents` (each), `store` and `note`.
+Returns 201 with `pending_review: true` when the list has a manager check purchases first.
 
 ## What Den Duty needs
 

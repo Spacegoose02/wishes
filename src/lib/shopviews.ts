@@ -7,6 +7,7 @@ import { shareFor, splitAmong, type Share, type Sharer } from "./split";
 import { compareRank } from "./wishes";
 import { storeFromHost } from "./scrape/stores";
 import type { Item, User } from "./types";
+import { openQty, sharesFor } from "./claimshares";
 
 // Shopping views: different ways to look at someone's list (or several) while buying for them.
 // None of this is ever shown to the person a wish is for: the list's own person can't open
@@ -25,10 +26,14 @@ export type ShopItem = Item & {
   from?: number;
 };
 
-export function shopState(it: Pick<Item, "claimed_by" | "purchased">, userId: number): ShopState {
+// `split` is how a wish shared out between shoppers stands: whether this shopper has a share,
+// and how many nobody has taken yet. Fully covered by shares counts as claimed.
+export function shopState(it: Pick<Item, "claimed_by" | "purchased">, userId: number, split?: { mine: boolean; open: number }): ShopState {
   if (it.purchased) return "bought";
   if (it.claimed_by === userId) return "mine";
   if (it.claimed_by) return "taken";
+  if (split?.mine) return "mine";
+  if (split && split.open <= 0) return "taken";
   return "open";
 }
 
@@ -60,12 +65,18 @@ export function shopItems(user: User, list: ListWithOwner): ShopItem[] {
       bought.set(r.item_id, b);
     }
   }
+  const split = sharesFor(ids);
+  const splitOf = (i: Item) => {
+    const sh = split.get(i.id);
+    if (!sh?.length) return undefined;
+    return { mine: sh.some((x) => x.user_id === user.id), open: openQty(i, undefined, sh, bought.get(i.id)?.qty ?? 0) };
+  };
   return items
     .filter((i) => !isForUser(shares.get(i.id), user.id))
     .map((i) => ({
       ...i,
       people: shares.get(i.id),
-      state: shopState(i, user.id),
+      state: shopState(i, user.id, splitOf(i)),
       bought_qty: bought.get(i.id)?.qty ?? 0,
       mine_qty: bought.get(i.id)?.mine ?? 0,
       bought_by: bought.get(i.id)?.others ?? [],
