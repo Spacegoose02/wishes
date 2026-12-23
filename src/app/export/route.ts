@@ -2,7 +2,7 @@ import { getUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { isRecipient, myLists, myProfiles } from "@/lib/access";
 import { toCsv } from "@/lib/importer";
-import { region } from "@/lib/format";
+import { localToday, region } from "@/lib/format";
 import type { Item } from "@/lib/types";
 
 // Download every list you manage, as a spreadsheet (CSV) or as JSON. Only wishes and list
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
       .filter((i) => !i.surprise || !isRecipient(user.id, l));
     return { list: l, items };
   });
-  const day = new Date().toISOString().slice(0, 10);
+  const day = localToday();
   const headers = (type: string, ext: string) => ({
     "content-type": type,
     "content-disposition": `attachment; filename="wishes-${day}.${ext}"`,

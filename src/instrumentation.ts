@@ -1,5 +1,5 @@
 // Background jobs, swept hourly: yearly lists rolling forward, week-before event reminders,
-// nudges about old claims never marked bought, nightly backups,
+// nudges about old claims never marked bought, clearing unused photos, nightly backups,
 // periodic price checks for deal alerts (off when PRICE_CHECK_HOURS=0), and copying store photos.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "production") return;
@@ -9,6 +9,7 @@ export async function register() {
   const { sendEventReminders, sendClaimNudges } = await import("./lib/reminders");
   const { nightlyBackup } = await import("./lib/backup");
   const { cacheStorePhotos } = await import("./lib/photos");
+  const { sweepUploads } = await import("./lib/uploadsweep");
   const job = (name: string, fn: () => unknown) => {
     try {
       fn();
@@ -22,6 +23,10 @@ export async function register() {
     job("yearly list roll", rollYearlyLists);
     job("event reminders", sendEventReminders);
     job("claim nudges", sendClaimNudges);
+    // Unused photos go before the backup, so it doesn't carry them.
+    job("unused photos", () => {
+      if (new Date().getHours() === 3) sweepUploads();
+    });
     job("nightly backup", () => nightlyBackup());
     if (hours) refreshPrices().catch((e) => console.error("price refresh failed", e));
   };

@@ -8,6 +8,7 @@ import { normalizeUrl } from "./scrape";
 import { storeFromHost } from "./scrape/stores";
 import { guessCategory, validCategory } from "./categories";
 import { validKind } from "./kinds";
+import { localToday } from "./format";
 import type { Item, Profile, User } from "./types";
 
 // The /api/v1 endpoints other apps call with an API key (see apitokens.ts and docs/api.md).
@@ -21,12 +22,13 @@ type ApiList = { list_id: number; title: string; emoji: string; occasion: string
 export type ApiKid = { profile_id: number; name: string; avatar: string; is_kid: boolean; default_list_id: number | null; lists: ApiList[] };
 
 // Upcoming dated lists first (soonest first), then undated ones, then past ones; newest first within each.
-const LIST_ORDER = "(event_date IS NOT NULL AND event_date >= date('now')) DESC, event_date, created_at DESC, id DESC";
+// "Today" is the server's local date (see localToday), not SQLite's UTC date('now').
+const LIST_ORDER = "(event_date IS NOT NULL AND event_date >= ?) DESC, event_date, created_at DESC, id DESC";
 
 function listsOf(profileId: number): ApiList[] {
   return all<ApiList>(
     `SELECT id AS list_id, title, emoji, occasion, event_date FROM lists WHERE profile_id = ? ORDER BY ${LIST_ORDER}`,
-    profileId,
+    profileId, localToday(),
   );
 }
 

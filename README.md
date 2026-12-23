@@ -98,6 +98,7 @@ All settings are environment variables; see [.env.example](.env.example).
 | `APP_URL` | Public URL, like `https://wishes.example.com`. Used for single sign-on redirects and password-reset links (falls back to the site address in Settings → Server → Email). Set it. |
 | `ALLOW_SIGNUP` | `false` closes sign-ups after the first account (the first account is always the admin). Forward auth also stops creating accounts when sign-ups are closed. |
 | `DATA_DIR` | Where the database, `uploads/` and `backups/` live. `/data` in the container, `./data` when developing. |
+| `TZ` | Your time zone, like `America/New_York`. Event days, countdowns and "today" switch over at your midnight instead of UTC's. |
 | `PUID`, `PGID` | Docker only: the user and group the container runs as (default `99`/`100`, Unraid's nobody:users). |
 | `COOKIE_SECURE` | `true` or `false` to force the Secure flag on the sign-in cookie. By default it follows the proxy's `X-Forwarded-Proto`. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME`, `OIDC_SCOPES` | Fallbacks for single sign-on, which is easier to set up in Settings → Server. Redirect URI: `${APP_URL}/auth/oidc/callback`. |

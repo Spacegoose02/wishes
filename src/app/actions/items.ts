@@ -105,12 +105,22 @@ export async function claimItem(form: FormData) {
   noSpoil(item, user, list);
   if (isForThem(user.id, item, list)) redirect(pageFor(form, item, list));
   const action = s(form, "action");
+  // The item was read before the access check awaited, so someone else may have claimed it since:
+  // only take it if it's still free, and say so when it isn't.
+  const taken = () => {
+    const now = get<Pick<Item, "claimed_name">>("SELECT claimed_name FROM items WHERE id = ?", item.id);
+    const msg = `${now?.claimed_name ?? item.claimed_name ?? "Someone"} just said they'll get ${item.title}, so it's taken. Pick another wish?`;
+    backWithMsg(backTo(form, pageFor(form, item, list)), "error", msg, `#item-${item.id}`);
+  };
   if (action === "claim" && !item.claimed_by && !item.needs_approval) {
-    run("UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ?", user.id, user.name, item.id);
+    const r = run(
+      "UPDATE items SET claimed_by = ?, claimed_name = ?, claimed_at = unixepoch(), claim_nudged_at = NULL WHERE id = ? AND claimed_by IS NULL",
+      user.id, user.name, item.id,
+    );
+    if (!Number(r.changes) && get<{ claimed_by: number | null }>("SELECT claimed_by FROM items WHERE id = ?", item.id)?.claimed_by !== user.id) taken();
   } else if (action === "claim" && item.claimed_by && item.claimed_by !== user.id) {
     // Two people tapped at about the same time: say so instead of quietly flipping back.
-    const msg = `${item.claimed_name ?? "Someone"} just said they'll get ${item.title}, so it's taken. Pick another wish?`;
-    backWithMsg(backTo(form, pageFor(form, item, list)), "error", msg, `#item-${item.id}`);
+    taken();
   } else if (action === "unclaim" && item.claimed_by === user.id) {
     run("UPDATE items SET claimed_by = NULL, claimed_name = NULL, claimed_at = NULL, claim_nudged_at = NULL WHERE id = ?", item.id);
   }

@@ -3,6 +3,7 @@ import { all, get, run } from "./db";
 import { getList, isRecipient, listAccess, sharedWithMe, myLists } from "./access";
 import { budgetPeople } from "./shopping";
 import type { User } from "./types";
+import { localToday } from "./format";
 
 // The idea jar: gift ideas a giver jots down for someone, all year, that nobody else sees.
 // Not the person it's for, not other shoppers, not Baxter. When it's time, an idea becomes a
@@ -73,7 +74,7 @@ export function surpriseTargets(user: User, profileId: number) {
   const lists = [...sharedWithMe(user.id), ...myLists(user.id)]
     .filter((l, i, xs) => l.profile_id === profileId && xs.findIndex((x) => x.id === l.id) === i)
     .filter((l) => listAccess(user, l) !== "none" && !isRecipient(user.id, l));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const rank = (d: string | null) => (d && d >= today ? d : d ? `9${d}` : "8");
   return lists.sort((a, b) => rank(a.event_date).localeCompare(rank(b.event_date)));
 }

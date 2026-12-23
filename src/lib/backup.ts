@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { closeDb, dataDir, getSetting, schemaVersion, vacuumInto } from "./db";
-import { makeTar, readTar, type TarEntry } from "./tar";
+import { readTar, writeTarFile, type TarEntry } from "./tar";
 
 // Backups: the database plus uploaded photos, bundled as one .tar in DATA_DIR/backups.
 // One is made every night (the newest few are kept) and admins can make, download and
@@ -47,23 +47,45 @@ export function listBackups(): BackupFile[] {
     .sort((a, b) => b.name.localeCompare(a.name));
 }
 
-// The bundle itself: wishes.db, then every uploaded photo under uploads/.
-export function backupBytes(): Uint8Array {
+// The bundle itself: wishes.db, then every uploaded photo under uploads/, read one at a time.
+function* backupEntries(dbFile: string): Generator<TarEntry> {
+  yield { name: "wishes.db", data: fs.readFileSync(dbFile) };
+  const up = path.join(dataDir(), "uploads");
+  if (!fs.existsSync(up)) return;
+  for (const f of fs.readdirSync(up).sort()) {
+    if (!UPLOAD_NAME.test(f)) continue;
+    const full = path.join(up, f);
+    try {
+      yield { name: `uploads/${f}`, data: fs.readFileSync(full), mtime: fs.statSync(full).mtimeMs / 1000 };
+    } catch {
+      /* removed while the backup ran */
+    }
+  }
+}
+
+// Writes a backup to `file`, streaming photos so memory use stays flat however many there are.
+export function writeBackup(file: string) {
   const tmp = path.join(dataDir(), `.backup-${process.pid}-${Date.now()}.db`);
   try {
     vacuumInto(tmp);
-    const entries: TarEntry[] = [{ name: "wishes.db", data: fs.readFileSync(tmp) }];
-    const up = path.join(dataDir(), "uploads");
-    if (fs.existsSync(up)) {
-      for (const f of fs.readdirSync(up).sort()) {
-        if (!UPLOAD_NAME.test(f)) continue;
-        const full = path.join(up, f);
-        entries.push({ name: `uploads/${f}`, data: fs.readFileSync(full), mtime: fs.statSync(full).mtimeMs / 1000 });
-      }
+    const fd = fs.openSync(file, "w");
+    try {
+      writeTarFile(fd, backupEntries(tmp), (f, b) => fs.writeSync(f, b));
+    } finally {
+      fs.closeSync(fd);
     }
-    return makeTar(entries);
   } finally {
     fs.rmSync(tmp, { force: true });
+  }
+}
+
+export function backupBytes(): Uint8Array {
+  const out = path.join(dataDir(), `.bundle-${process.pid}-${Date.now()}.tar`);
+  try {
+    writeBackup(out);
+    return fs.readFileSync(out);
+  } finally {
+    fs.rmSync(out, { force: true });
   }
 }
 
@@ -74,7 +96,7 @@ export function makeBackup(kind: BackupFile["kind"] = "manual", now = new Date()
   // Two in the same second (a double tap): nudge the stamp along.
   for (let i = 1; fs.existsSync(path.join(backupDir(), name)); i++) name = `wishes-${stamp(new Date(now.getTime() + i * 1000))}${suffix}.tar`;
   const file = path.join(backupDir(), name);
-  fs.writeFileSync(`${file}.part`, backupBytes());
+  writeBackup(`${file}.part`);
   fs.renameSync(`${file}.part`, file);
   return listBackups().find((b) => b.name === name)!;
 }

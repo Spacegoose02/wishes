@@ -127,7 +127,7 @@ async function claudeReply(req: BaxterRequest): Promise<BaxterReply> {
           { type: "text", text: req.stable, cache_control: { type: "ephemeral" } },
           { type: "text", text: req.context },
         ],
-        tools: web ? [...TOOLS, { type: "web_search_20260209", name: "web_search", max_uses: 3 }] : TOOLS,
+        tools: web ? [...TOOLS, { type: "web_search_20260318", name: "web_search", max_uses: 3 }] : TOOLS,
         messages,
       },
       { signal: req.signal },
@@ -153,6 +153,8 @@ async function claudeReply(req: BaxterRequest): Promise<BaxterReply> {
       if (b.type === "tool_use") toolUses.push(b);
     }
     if (roundText) text = text ? `${text}\n\n${roundText}` : roundText;
+    // A strict tool's input that never matched its schema isn't safe to use; keep the words only.
+    if ((msg.stop_reason as string) === "schema_enforcement_failed") break;
     for (const t of toolUses) {
       if (t.name === "suggest_gifts") ideas = [...ideas, ...ideasFromTool(t.input)].slice(0, 8);
       if (t.name === "remember_about_person") tip = tipFromTool(t.input) ?? tip;
