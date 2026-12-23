@@ -35,6 +35,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking } from "@/components/Tracking";
 import { canSeeTracking } from "@/lib/tracking";
 import { Confetti } from "@/components/Confetti";
+import { ShopperTour } from "@/components/ShopperTour";
 import { BuyNudge, StoreLink } from "@/components/BuyNudge";
 import { canSplit, openQty, shareLine, sharesFor } from "@/lib/claimshares";
 
@@ -299,6 +300,7 @@ export default async function ListPage({ params, searchParams }: { params: Param
   return (
     <>
       <Flash searchParams={searchParams} />
+      {!owner && !recipient && <ShopperTour name={list.profile_name} />}
       {Object.keys(buyable).length > 0 && <BuyNudge buyable={buyable} claim={claimItem} />}
       {days === 0 ? <Confetti kind="event" /> : sp.ok === "Added" ? <Confetti /> : null}
       <div className="section-head mt-8">

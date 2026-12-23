@@ -685,3 +685,12 @@ label.compare-option { display: inline-flex; flex-direction: row; align-items: c
   .gallery-body .item-title { font-size: 0.9rem; }
   .gallery-img { font-size: 3rem; }
 }
+
+/* First-visit welcome for shoppers */
+.tour { border: 2px solid var(--accent); margin-bottom: 16px; }
+.tour h2 { font-size: 1.15rem; }
+.tour-steps { margin: 10px 0 14px; padding-left: 1.3em; display: grid; gap: 6px; }
+
+/* "I'll get some" on wishes for more than one */
+.split-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.split-form input[type="number"] { display: inline-block; padding: 4px 6px; }
