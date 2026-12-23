@@ -5,6 +5,7 @@ import type { Profile } from "@/lib/types";
 import { logout } from "../actions/auth";
 import { deleteProfile, resetCalendarLink, revokeApiKey, rollAvatar, saveAccount, saveAlerts, saveProfile, sendTestAlert } from "../actions/account";
 import { listApiTokens } from "@/lib/apitokens";
+import { SCOPE_LABELS, type Scope } from "@/lib/scopes";
 import { ApiKeyMaker } from "@/components/settings/ApiKeyMaker";
 import { mailEnabled } from "@/lib/mail";
 import { pushDeviceCount, vapidPublicKey } from "@/lib/push";
@@ -308,14 +309,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
           <section id="api-keys" className="card stack">
             <h2 className="m0">🔌 Connected apps</h2>
             <p className="small muted m0">
-              An API key lets another of your apps, like Den Duty, add wishes to your kids&apos; lists. Wishes it sends wait
-              for your OK, just like kid mode. A key can&apos;t see who&apos;s buying what. Keep keys to yourself, and revoke one
-              if it ever leaks.
+              An API key lets another app, like Den Duty or an AI assistant such as Claude, work with Wishes for you. Pick
+              what each key can do: add wishes to your kids&apos; lists (they wait for your OK, just like kid mode), read the
+              lists you can see, or also claim and mark things bought. A key never sees more than you do, so your own
+              surprises stay safe. Keep keys to yourself, and revoke one if it ever leaks.
             </p>
             {listApiTokens(user.id).map((t) => (
               <div key={t.id} className="row gap-8">
                 <div className="grow">
                   <strong>{t.name}</strong>
+                  <div className="tiny muted">{t.scopes.split(",").map((sc) => SCOPE_LABELS[sc as Scope] ?? sc).join(" · ")}</div>
                   <div className="tiny muted">Made <When at={t.created_at} /> · {t.last_used_at ? <>last used <When at={t.last_used_at} time /></> : "not used yet"}</div>
                 </div>
                 <form action={revokeApiKey}>
@@ -325,7 +328,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
               </div>
             ))}
             <ApiKeyMaker />
-            <p className="tiny muted m0">How apps use it: <code>docs/api.md</code> in the Wishes code.</p>
+            <p className="tiny muted m0">
+              How apps use it: <code>docs/api.md</code> in the Wishes code, or the machine-readable spec at{" "}
+              <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>. To connect Claude, see <code>mcp/README.md</code>.
+            </p>
           </section>
         </>
       )}

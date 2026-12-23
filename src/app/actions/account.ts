@@ -9,7 +9,7 @@ import { rollAvatar as roll } from "@/components/Avatar";
 import { parseCollection } from "@/components/AvatarPicker";
 import { spendBonusRoll } from "@/lib/rewards";
 import { calendarToken } from "@/lib/calendar";
-import { createApiToken, revokeApiToken } from "@/lib/apitokens";
+import { createApiToken, revokeApiToken, cleanScopes } from "@/lib/apitokens";
 import { sizesFromForm } from "@/lib/profile";
 import { notify } from "@/lib/notify";
 import { removeSubscription, saveSubscription, validSubscription } from "@/lib/push";
@@ -159,7 +159,7 @@ export async function sendTestAlert() {
 // API keys for other apps (Den Duty and friends). The key comes back to the page once and is never shown again.
 export async function makeApiKey(_prev: { token?: string; error?: string; name?: string }, form: FormData): Promise<{ token?: string; error?: string; name?: string }> {
   const user = await requireUser();
-  const r = createApiToken(user.id, s(form, "name"));
+  const r = createApiToken(user.id, s(form, "name"), cleanScopes(form.getAll("scope")));
   if (!r.ok) return { error: r.error };
   revalidatePath("/settings");
   return { token: r.token, name: s(form, "name") };

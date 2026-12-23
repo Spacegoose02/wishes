@@ -545,6 +545,8 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (item_id, user_id)
   );
   `,
+  // 42: what an API key may do. Keys made before this could only add wishes.
+  `ALTER TABLE api_tokens ADD COLUMN scopes TEXT NOT NULL DEFAULT 'add';`,
 ];
 
 function open(): DatabaseSync {

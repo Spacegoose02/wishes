@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { makeApiKey } from "@/app/actions/account";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CopyButton } from "@/components/CopyButton";
+import { SCOPES, SCOPE_LABELS } from "@/lib/scopes";
 
 // Makes a new API key and shows it this one time.
 export function ApiKeyMaker() {
@@ -19,9 +20,21 @@ export function ApiKeyMaker() {
         </div>
       )}
       {state.error && <p className="alert error m0">{state.error}</p>}
-      <form action={action} className="row items-end">
-        <label className="grow">Name it after the app<input name="name" placeholder="Den Duty" maxLength={60} required /></label>
-        <SubmitButton className="btn secondary">Make a key</SubmitButton>
+      <form action={action} className="stack">
+        <label>Name it after the app<input name="name" placeholder="Den Duty, or Claude" maxLength={60} required /></label>
+        <fieldset className="row gap-8 m0">
+          <legend className="small fw-700">What it can do</legend>
+          {SCOPES.map((sc) => (
+            <label key={sc} className="row nowrap gap-8 small">
+              <input type="checkbox" name="scope" value={sc} defaultChecked={sc === "add"} /> {SCOPE_LABELS[sc]}
+            </label>
+          ))}
+        </fieldset>
+        <p className="tiny muted m0">
+          <strong>Read lists</strong> sees what you see: claims on lists you shop from, never on your own.{" "}
+          <strong>Claim and mark bought</strong> can also say you&apos;re getting something. An AI assistant usually wants all three.
+        </p>
+        <div><SubmitButton className="btn secondary">Make a key</SubmitButton></div>
       </form>
     </div>
   );
