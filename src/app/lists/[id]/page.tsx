@@ -618,9 +618,10 @@ export default async function ListPage({ params, searchParams }: { params: Param
                     {showClaims && canSplit(it) && (myShare > 0 || splitOpen > 0) && (
                       <form action={splitClaim} className="full inline-form split-form">
                         <Hidden item={it.id} from={from} />
-                        <label className="small fw-700">🧩 {myShare ? "I'm getting" : "I'll get some:"}{" "}
-                          <input name="quantity" type="number" min={0} max={myShare + splitOpen} defaultValue={myShare || 1} style={{ width: 64 }} aria-label={`How many of ${it.title} you'll get`} />
-                          {" "}of {it.quantity}
+                        <label className="inline small fw-700">
+                          <span>🧩 {myShare ? "I'm getting" : "I'll get some:"}</span>
+                          <input name="quantity" type="number" min={0} max={myShare + splitOpen} defaultValue={myShare || 1} aria-label={`How many of ${it.title} you'll get`} />
+                          <span>of {it.quantity}</span>
                         </label>
                         <SubmitButton className="btn small ghost">{myShare ? "Update" : "Save"}</SubmitButton>
                         {myShare > 0 && <span className="tiny muted">0 lets your share go</span>}

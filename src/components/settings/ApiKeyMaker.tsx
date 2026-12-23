@@ -22,10 +22,10 @@ export function ApiKeyMaker() {
       {state.error && <p className="alert error m0">{state.error}</p>}
       <form action={action} className="stack">
         <label>Name it after the app<input name="name" placeholder="Den Duty, or Claude" maxLength={60} required /></label>
-        <fieldset className="row gap-8 m0">
+        <fieldset className="scope-picker">
           <legend className="small fw-700">What it can do</legend>
           {SCOPES.map((sc) => (
-            <label key={sc} className="row nowrap gap-8 small">
+            <label key={sc} className="inline">
               <input type="checkbox" name="scope" value={sc} defaultChecked={sc === "add"} /> {SCOPE_LABELS[sc]}
             </label>
           ))}

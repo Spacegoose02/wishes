@@ -693,4 +693,6 @@ label.compare-option { display: inline-flex; flex-direction: row; align-items: c
 
 /* "I'll get some" on wishes for more than one */
 .split-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.split-form input[type="number"] { display: inline-block; padding: 4px 6px; }
+.split-form input[type="number"] { width: 4.5em; min-height: 36px; padding: 4px 8px; }
+.scope-picker { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.scope-picker legend { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; padding: 0; }
